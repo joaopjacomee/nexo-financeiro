@@ -4,7 +4,7 @@ import {
   CalendarRange, Check, ChevronLeft, ChevronRight, CreditCard, Download, Eye, EyeOff, FileBarChart,
   FileText, FolderOpen, Gauge, Goal, HandCoins, Landmark, Layers3, LayoutDashboard, Menu, Plus,
   Search, Settings, ShieldCheck, Smartphone, Target, TrendingDown, TrendingUp, Wallet, X, Upload, Pencil,
-  PiggyBank, Receipt, CircleHelp, Trash2, Undo2, Redo2, ShoppingBag, Repeat2, GitCompareArrows, Bookmark,
+  PiggyBank, Receipt, CircleHelp, Trash2, Undo2, Redo2, ShoppingBag, Repeat2, GitCompareArrows, Copy,
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { db, initializeDatabase } from './lib/db';
@@ -20,7 +20,7 @@ import {
   deletePurchase, deleteReserve, deleteReserveMovement, deleteTransaction, deleteTransfer, deleteWishlistPurchase, encryptBackup, exportBackup, moveReserve, saveReserveClosing,
   payInvoice, processReserveYields, receiveDebtorPayment, restoreBackup, saveAccount, saveCard, saveReserve, saveTransaction, saveWishlistInitialBalance, importPurchasesFromJson, updateCardPurchase, updateDebtor, syncRecurringTransactions,
 } from './lib/operations';
-import { FinancialCalendarPage, MonthComparisonPage, RecurringTransactionsPage, TransactionTemplatesPage } from './FinanceExtras';
+import { FinancialCalendarPage, MonthComparisonPage, RecurringTransactionsPage } from './FinanceExtras';
 import type {
   Account,
   Card,
@@ -44,10 +44,10 @@ const navGroups: { title: string; items: { key: PageKey; label: string; icon: ty
   { title: 'CONTAS E CARTÕES', items: [{ key: 'accounts', label: 'Contas bancárias', icon: Landmark }, { key: 'cards', label: 'Cartões', icon: CreditCard }, { key: 'invoices', label: 'Faturas', icon: Receipt }, { key: 'installments', label: 'Parcelamentos', icon: CalendarDays }] },
   { title: 'ORGANIZAÇÃO', items: [{ key: 'debtors', label: 'Devedores', icon: HandCoins }, { key: 'reserves', label: 'Caixinhas', icon: Goal }, { key: 'wishlist', label: 'Lista de desejos', icon: ShoppingBag }] },
   { title: 'ANÁLISES', items: [{ key: 'reports', label: 'Relatórios', icon: FileBarChart }, { key: 'comparison', label: 'Comparativo mensal', icon: GitCompareArrows }, { key: 'forecast', label: 'Previsões', icon: Activity }, { key: 'patrimony', label: 'Patrimônio', icon: Wallet }] },
-  { title: 'SISTEMA', items: [{ key: 'settings', label: 'Configurações', icon: Settings }, { key: 'templates', label: 'Modelos de movimentação', icon: Bookmark }] },
+  { title: 'SISTEMA', items: [{ key: 'settings', label: 'Configurações', icon: Settings }] },
 ];
 const pageTitles: Record<PageKey, string> = {
-  dashboard: 'Visão geral', months: 'Organização mensal', calendar: 'Calendário financeiro', transactions: 'Movimentações', recurring: 'Movimentações recorrentes', comparison: 'Comparativo entre meses', templates: 'Modelos de movimentação', categories: 'Categorias',
+  dashboard: 'Visão geral', months: 'Organização mensal', calendar: 'Calendário financeiro', transactions: 'Movimentações', recurring: 'Movimentações recorrentes', comparison: 'Comparativo entre meses', categories: 'Categorias',
   accounts: 'Contas bancárias', cards: 'Cartões', invoices: 'Faturas', installments: 'Parcelamentos', debtors: 'Devedores',
   reserves: 'Minhas caixinhas', reports: 'Relatórios',
   forecast: 'Previsão financeira', patrimony: 'Patrimônio', settings: 'Configurações', wishlist: 'Lista de desejos',
@@ -90,6 +90,7 @@ async function restoreHistorySnapshot(snapshot: HistorySnapshot) {
 
 export default function App() {
   const [page, setPage] = useState<PageKey>('dashboard');
+  const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [openNewTransaction, setOpenNewTransaction] = useState(false);
   const [month, setMonth] = useState(firstUsageMonth());
   const [showValues, setShowValues] = useState(true);
@@ -216,12 +217,13 @@ export default function App() {
     } finally { historyBusy.current = false; }
   };
   const navigate = (key: PageKey) => {
-    if (!privateSectionsUnlocked && (key === 'debtors' || key === 'wishlist' || key === 'templates')) {
+    if (!privateSectionsUnlocked && (key === 'debtors' || key === 'wishlist')) {
       setPage('settings');
       setMobileNav(false);
       setToast({ message: 'Ative as áreas privadas nas Configurações para acessá-las.', kind: 'error' });
       return;
     }
+    if (key === 'invoices') setSelectedCardId(null);
     setPage(key);
     setMobileNav(false);
   };
@@ -232,7 +234,7 @@ export default function App() {
       window.sessionStorage.removeItem(PRIVATE_SECTIONS_SESSION_KEY);
     } catch { /* The in-memory access state still works for this open page. */ }
     setPrivateSectionsUnlocked(enabled);
-    if (!enabled && (page === 'debtors' || page === 'wishlist' || page === 'templates')) setPage('dashboard');
+    if (!enabled && (page === 'debtors' || page === 'wishlist')) setPage('dashboard');
   };
   const common = { data: snapshot, month, setMonth, showValues, revision, refresh, act, query };
   const openTransactionForm = () => { setPage('transactions'); setOpenNewTransaction(true); setMobileNav(false); };
@@ -265,11 +267,11 @@ export default function App() {
           {page === 'transactions' && <TransactionsPage {...common} privateSectionsUnlocked={privateSectionsUnlocked} openNewRequested={openNewTransaction} onNewRequestHandled={() => setOpenNewTransaction(false)}/>}
           {page === 'recurring' && <RecurringTransactionsPage {...common}/>}
           {page === 'comparison' && <MonthComparisonPage {...common}/>}
-          {page === 'templates' && privateSectionsUnlocked && <TransactionTemplatesPage {...common}/>}
+          
           {page === 'categories' && <CategoriesPage {...common}/>}
           {page === 'accounts' && <AccountsPage {...common}/>}
-          {page === 'cards' && <CardsPage {...common}/>}
-          {page === 'invoices' && <InvoicesPage {...common}/>}
+          {page === 'cards' && <CardsPage {...common} onOpenCardPurchases={(cardId) => { setSelectedCardId(cardId); setPage('invoices'); setMobileNav(false); }}/>}
+          {page === 'invoices' && <InvoicesPage {...common} selectedCardId={selectedCardId} onSelectCard={setSelectedCardId}/>}
           {page === 'installments' && <InstallmentsPage {...common}/>}
           {page === 'debtors' && privateSectionsUnlocked && <DebtorsPage {...common}/>}
           {page === 'reserves' && <ReservesPage {...common}/>}
@@ -404,11 +406,12 @@ function TableEmpty({ text }: { text: string }) { return <div className="table-e
 
 function Dashboard({ data, month, setMonth, showValues, revision, navigate, onNewTransaction }: CommonProps & { navigate: (key: PageKey) => void; onNewTransaction: () => void }) {
   const [summary, setSummary] = useState<Awaited<ReturnType<typeof getMonthSummary>> | null>(null);
+  const [categorySpend, setCategorySpend] = useState<Awaited<ReturnType<typeof getCategorySpend>>>([]);
   const [recent, setRecent] = useState<Transaction[]>([]);
   useEffect(() => {
     let active = true;
-    Promise.all([getMonthSummary(month), db.transactions.orderBy('date').reverse().toArray()])
-      .then(([monthSummary, transactions]) => { if (active) { setSummary(monthSummary); setRecent(transactions.filter((item) => isTransactionVisibleByDate(item.date, today()) && (item.type !== 'expense' || isExpenseInAccountingPeriod(item.date))).slice(0, 6)); } });
+    Promise.all([getMonthSummary(month), getCategorySpend(month), db.transactions.orderBy('date').reverse().toArray()])
+      .then(([monthSummary, categoryRows, transactions]) => { if (active) { setSummary(monthSummary); setCategorySpend(categoryRows); setRecent(transactions.filter((item) => isTransactionVisibleByDate(item.date, today()) && (item.type !== 'expense' || isExpenseInAccountingPeriod(item.date))).slice(0, 6)); } });
     return () => { active = false; };
   }, [month, revision]);
   const accountName = (id?: string) => data.accounts.find((account) => account.id === id)?.name ?? '—';
@@ -423,7 +426,7 @@ function Dashboard({ data, month, setMonth, showValues, revision, navigate, onNe
       <StatCard label="Saldo previsto do mês" value={money(summary?.freeCents ?? 0)} icon={Wallet} tone="lavender" hidden={!showValues}/>
     </div>
     {!isMonthInAccountingPeriod(month) && <div className="info-note"><CircleHelp size={17}/><span>O acompanhamento financeiro começa em dezembro de 2026. Despesas e parcelas de meses anteriores permanecem no histórico, mas não entram nos totais; parcelas com vencimento a partir de dezembro continuam sendo consideradas.</span></div>}
-    <Panel className="dashboard-comparison-chart"><PanelHeader title="Receitas x saídas" subtitle={monthBR(month)}/><ResponsiveContainer width="100%" height={260}><BarChart data={[{ name: monthBR(month), receita: (summary?.incomeCents ?? 0) / 100, saida: expenses / 100 }]} margin={{ top: 12, right: 18, bottom: 4, left: 8 }}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0eafa"/><XAxis dataKey="name" tick={{ fontSize: 11, fill: '#8f879d' }} axisLine={false} tickLine={false}/><YAxis tickFormatter={(value) => money(Number(value) * 100)} tick={{ fontSize: 10, fill: '#8f879d' }} axisLine={false} tickLine={false}/><Tooltip formatter={(value) => money(Number(value) * 100)}/><Bar dataKey="receita" name="Receita" fill="#18a878" radius={[6, 6, 0, 0]}/><Bar dataKey="saida" name="Saída" fill="#df6686" radius={[6, 6, 0, 0]}/></BarChart></ResponsiveContainer></Panel>
+    <div className="dashboard-grid dashboard-chart-grid"><Panel className="dashboard-comparison-chart"><PanelHeader title="Receitas x saídas" subtitle={monthBR(month)}/><ResponsiveContainer width="100%" height={260}><BarChart data={[{ name: monthBR(month), receita: (summary?.incomeCents ?? 0) / 100, saida: expenses / 100 }]} margin={{ top: 12, right: 18, bottom: 4, left: 8 }}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0eafa"/><XAxis dataKey="name" tick={{ fontSize: 11, fill: '#8f879d' }} axisLine={false} tickLine={false}/><YAxis tickFormatter={(value) => money(Number(value) * 100)} tick={{ fontSize: 10, fill: '#8f879d' }} axisLine={false} tickLine={false}/><Tooltip formatter={(value) => money(Number(value) * 100)}/><Bar dataKey="receita" name="Receita" fill="#18a878" radius={[6, 6, 0, 0]}/><Bar dataKey="saida" name="Saída" fill="#df6686" radius={[6, 6, 0, 0]}/></BarChart></ResponsiveContainer></Panel><Panel className="dashboard-pie-panel"><PanelHeader title="Gastos por categoria" subtitle={monthBR(month)}/>{categorySpend.length ? <div className="dashboard-pie-content"><div className="dashboard-pie-chart"><ResponsiveContainer width="100%" height={250}><PieChart><Pie data={categorySpend.map((item) => ({ name: item.category.name, value: item.spentCents }))} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={48} outerRadius={88} paddingAngle={2}>{categorySpend.map((item, index) => <Cell key={item.category.id} fill={item.category.color || COLORS[index % COLORS.length]}/>)}</Pie><Tooltip formatter={(value) => money(Number(value))}/></PieChart></ResponsiveContainer></div><div className="dashboard-pie-legend">{categorySpend.map((item) => <div className="dashboard-pie-legend-row" key={item.category.id}><i style={{ background: item.category.color || COLORS[0] }}/><span>{item.category.name}</span><strong>{showValues ? money(item.spentCents) : '••••'}</strong></div>)}</div></div> : <EmptyState title="Sem despesas por categoria" text="As categorias aparecerão aqui quando houver gastos no mês selecionado."/>}</Panel></div>
     <div className="dashboard-grid">
       <Panel><PanelHeader title="Acesso rápido" subtitle="Abra a área que deseja organizar."/>
         <div className="quick-links">
@@ -481,12 +484,17 @@ function TransactionsPage({ data, month, setMonth, showValues, revision, refresh
   const [typeFilters, setTypeFilters] = useState<string[]>([]);
   const [categoryFilters, setCategoryFilters] = useState<string[]>([]);
   const [statusFilters, setStatusFilters] = useState<string[]>([]);
+  const [paymentFilters, setPaymentFilters] = useState<string[]>([]);
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<Transaction | null>(null);
+  const [copying, setCopying] = useState<Transaction | null>(null);
+  const [copyingPurchase, setCopyingPurchase] = useState<Purchase | null>(null);
   const [editingPurchase, setEditingPurchase] = useState<Purchase | null>(null);
   useEffect(() => {
     if (!openNewRequested) return;
     setEditing(null);
+    setCopying(null);
+    setCopyingPurchase(null);
     setModal(true);
     onNewRequestHandled();
   }, [openNewRequested, onNewRequestHandled]);
@@ -507,6 +515,7 @@ function TransactionsPage({ data, month, setMonth, showValues, revision, refresh
       (!typeFilters.length || typeFilters.includes(item.type)) &&
       (!categoryFilters.length || categoryFilters.includes(item.categoryId ?? 'uncategorized')) &&
       (!statusFilters.length || item.type === 'income' || statusFilters.includes(item.expenseClass ?? 'Essencial')) &&
+      (!paymentFilters.length || paymentFilters.includes(item.paymentMode)) &&
       `${item.description} ${item.notes ?? ''}`.toLowerCase().includes((search || query).toLowerCase());
   }).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
   const filteredInstallments = monthInstallments.filter((item) => {
@@ -523,6 +532,7 @@ function TransactionsPage({ data, month, setMonth, showValues, revision, refresh
     return !purchase?.isFamilyDebt && !hiddenFromMovements && (!typeFilters.length || typeFilters.includes('expense')) &&
       (!categoryFilters.length || categoryFilters.includes(purchase?.categoryId ?? 'uncategorized')) &&
       (!statusFilters.length || statusFilters.includes(purchase?.expenseClass ?? 'Essencial')) &&
+      (!paymentFilters.length || paymentFilters.includes('card-credit')) &&
       text.includes((search || query).toLowerCase());
   });
   const movementRows = [
@@ -560,18 +570,20 @@ function TransactionsPage({ data, month, setMonth, showValues, revision, refresh
       ? createCardPurchase({ description: String(payload.get('description') ?? ''), totalCents: toCents(raw), cardId: String(payload.get('cardId') || ''), installmentsCount: Number(payload.get('installmentsCount') || 1), purchaseDate: String(payload.get('date')), firstDueMonth: String(payload.get('firstDueMonth') || addMonths(String(payload.get('date')).slice(0, 7), 1)), categoryId, expenseClass, notes, sharedWith })
       : saveTransaction({ id: editing?.id, type, description: String(payload.get('description') ?? ''), amountCents: toCents(raw), date: String(payload.get('date')), categoryId, expenseClass: type === 'expense' ? expenseClass : undefined, status: type === 'income' ? 'received' : 'paid', paymentMode, accountId: String(payload.get('accountId') || '') || undefined, reserveId: paymentMode === 'reserve-plans' ? String(payload.get('reserveId') || '') || undefined : undefined, notes, recurringId: editing?.recurringId, recurringDate: editing?.recurringDate, sharedWith }),
       editing ? 'Movimentação atualizada.' : sharedWith.length ? 'Despesa registrada e ' + sharedWith.length + ' dívida(s) vinculada(s).' : paymentMode === 'card-credit' ? 'Compra e parcelas registradas.' : 'Movimentação registrada.');
-    if (ok) { const savedMonth = String(payload.get('date') ?? '').slice(0, 7); if (/^\d{4}-\d{2}$/.test(savedMonth)) setMonth(savedMonth); setModal(false); setEditing(null); }
+    if (ok) { const savedMonth = String(payload.get('date') ?? '').slice(0, 7); if (/^\d{4}-\d{2}$/.test(savedMonth)) setMonth(savedMonth); setModal(false); setEditing(null); setCopying(null); }
   };
   const accountName = (id?: string) => data.accounts.find((acc) => acc.id === id)?.name ?? '—';
   return <>
-    <PageHeading eyebrow="LANÇAMENTOS" title="Entradas e saídas em um só lugar" description="Registre, pesquise e acompanhe suas movimentações financeiras." action={<div className="inline-actions"><MonthSelector month={month} setMonth={setMonth}/><Button onClick={() => { setEditing(null); setModal(true); }}><Plus size={16}/> Nova movimentação</Button></div>}/>
+    <PageHeading eyebrow="LANÇAMENTOS" title="Entradas e saídas em um só lugar" description="Registre, pesquise e acompanhe suas movimentações financeiras." action={<div className="inline-actions"><MonthSelector month={month} setMonth={setMonth}/><Button onClick={() => { setEditing(null); setCopying(null); setCopyingPurchase(null); setModal(true); }}><Plus size={16}/> Nova movimentação</Button></div>}/>
     {!isMonthInAccountingPeriod(month) && <div className="info-note"><CircleHelp size={17}/><span>Despesas anteriores a dezembro de 2026 são mantidas neste histórico para consulta, mas não entram nos saldos, relatórios ou previsões. O controle financeiro começa em dezembro de 2026; parcelas com vencimento a partir desse mês continuam valendo.</span></div>}
     <Panel><div className="filter-toolbar"><div className="search-box"><Search size={16}/><input placeholder="Buscar descrição..." value={search} onChange={(e) => setSearch(e.target.value)}/></div><div className="filter-selects">
       <MultiSelectFilter label="Tipo" allLabel="Todos os tipos" options={[{ value: 'income', label: 'Receitas' }, { value: 'expense', label: 'Despesas' }]} selected={typeFilters} onChange={setTypeFilters}/>
       <MultiSelectFilter label="Categoria" allLabel="Todas as categorias" options={[{ value: 'uncategorized', label: 'Sem categoria' }, ...data.categories.map((category) => ({ value: category.id, label: category.name }))]} selected={categoryFilters} onChange={setCategoryFilters}/>
+      <MultiSelectFilter label="Pagamento" allLabel="Todos os pagamentos" options={[{ value: 'pix', label: 'Pix' }, { value: 'cash', label: 'Dinheiro' }, { value: 'card-debit', label: 'Cartão de débito' }, { value: 'card-credit', label: 'Cartão de crédito' }, { value: 'reserve-plans', label: 'Reserva de planos' }, { value: 'other', label: 'Outro' }]} selected={paymentFilters} onChange={setPaymentFilters}/>
       <MultiSelectFilter label="Classificação" allLabel="Todas as classificações" options={[{ value: 'Investimento', label: 'Investimento' }, { value: 'Essencial', label: 'Essencial' }, { value: 'Supérfluo', label: 'Supérfluo' }]} selected={statusFilters} onChange={setStatusFilters}/>
-    </div></div><div className="table-scroll"><table><thead><tr><th>DESCRIÇÃO</th><th>CATEGORIA</th><th>CONTA / MEIO</th><th>DATA</th><th>CLASSIFICAÇÃO</th><th>VALOR</th><th>AÇÕES</th></tr></thead><tbody>{movementRows.map((row) => row.kind === 'transaction' ? (() => { const item = row.item; return <tr key={item.id}><td><div className="table-title"><span className={`tx-type-icon ${item.type}`}>{item.type === 'income' ? <ArrowDownLeft size={14}/> : <ArrowUpRight size={14}/>}</span><div><strong>{item.description}</strong>{item.notes && <small>{item.notes}</small>}{data.debtors.find((debtor) => debtor.sharedExpenseId === item.id) && <small className="subline">Dividida com {data.debtors.find((debtor) => debtor.sharedExpenseId === item.id)?.person}</small>}</div></div></td><td>{data.categories.find((cat) => cat.id === item.categoryId)?.name ?? '—'}</td><td>{accountName(item.accountId)} <small className="subline">{item.paymentMode === 'pix' ? 'Pix' : item.paymentMode === 'cash' ? 'Dinheiro' : item.paymentMode === 'card-debit' ? 'Cartão débito' : item.paymentMode === 'card-credit' ? 'Cartão de crédito' : item.paymentMode === 'reserve-plans' ? 'Reserva de planos' : 'Outro'}</small></td><td>{dateBR(item.date)}</td><td>{item.type === 'income' ? <span className="status-pill status-received">Receita</span> : <span className="status-pill">{item.expenseClass ?? 'Essencial'}</span>}</td><td className={item.type === 'income' ? 'positive' : 'negative'}>{showValues ? money(item.amountCents) : '••••'}</td><td><div className="row-actions"><button className="icon-button mini" title={item.type === 'expense' ? 'Editar despesa' : 'Editar receita'} aria-label={item.type === 'expense' ? 'Editar despesa' : 'Editar receita'} onClick={() => { setEditing(item); setModal(true); }}><Pencil size={14}/></button><button className="icon-button mini danger-icon" title="Excluir" onClick={() => { void act(() => deleteTransaction(item.id)); }}><Trash2 size={14}/></button></div></td></tr>; })() : (() => { const installment = row.item; const purchase = data.purchases.find((entry) => entry.id === installment.purchaseId); const card = data.cards.find((entry) => entry.id === installment.cardId); return <tr key={`installment-${installment.id}`}><td><div className="table-title"><span className="tx-type-icon expense"><CreditCard size={14}/></span><div><strong>{purchase?.description ?? 'Compra parcelada'}</strong><small className="subline">Parcela {installment.number}/{installment.count}</small></div></div></td><td>{data.categories.find((cat) => cat.id === purchase?.categoryId)?.name ?? '—'}</td><td>{card?.name ?? 'Cartão'}<small className="subline">Cartão de crédito</small></td><td>{dateBR(purchase?.purchaseDate ?? installment.dueDate)}</td><td><span className="status-pill">{purchase?.expenseClass ?? 'Essencial'}</span></td><td className="negative">{showValues ? money(installment.amountCents) : '••••'}</td><td><div className="row-actions">{purchase && <><button className="icon-button mini" title="Editar parcelamento completo" aria-label="Editar parcelamento completo" onClick={() => setEditingPurchase(purchase)}><Pencil size={14}/></button><button className="icon-button mini danger-icon" title="Excluir compra e todas as parcelas" aria-label="Excluir compra e todas as parcelas" onClick={() => { void act(() => deletePurchase(purchase.id), 'Compra e todas as parcelas excluídas.'); }}><Trash2 size={14}/></button></>}</div></td></tr>; })())}</tbody></table>{!movementRows.length && <TableEmpty text="Nenhuma movimentação encontrada para os filtros selecionados."/>}</div><div className="movement-totals" aria-live="polite"><div className="movement-total expense"><span>Total gasto</span><strong>{showValues ? money(movementTotals.expensesCents) : '••••'}</strong></div><div className="movement-total income"><span>Total que entrou</span><strong>{showValues ? money(movementTotals.incomeCents) : '••••'}</strong></div></div></Panel>
-    {modal && <TransactionModal data={data} month={month} editing={editing} privateSectionsUnlocked={privateSectionsUnlocked} onClose={() => { setModal(false); setEditing(null); }} onSubmit={submit}/> }
+    </div></div><div className="table-scroll"><table><thead><tr><th>DESCRIÇÃO</th><th>CATEGORIA</th><th>CONTA / MEIO</th><th>DATA</th><th>CLASSIFICAÇÃO</th><th>VALOR</th><th>AÇÕES</th></tr></thead><tbody>{movementRows.map((row) => row.kind === 'transaction' ? (() => { const item = row.item; return <tr key={item.id}><td><div className="table-title"><span className={`tx-type-icon ${item.type}`}>{item.type === 'income' ? <ArrowDownLeft size={14}/> : <ArrowUpRight size={14}/>}</span><div><strong>{item.description}</strong>{item.notes && <small>{item.notes}</small>}{data.debtors.find((debtor) => debtor.sharedExpenseId === item.id) && <small className="subline">Dividida com {data.debtors.find((debtor) => debtor.sharedExpenseId === item.id)?.person}</small>}</div></div></td><td>{data.categories.find((cat) => cat.id === item.categoryId)?.name ?? '—'}</td><td>{accountName(item.accountId)} <small className="subline">{item.paymentMode === 'pix' ? 'Pix' : item.paymentMode === 'cash' ? 'Dinheiro' : item.paymentMode === 'card-debit' ? 'Cartão débito' : item.paymentMode === 'card-credit' ? 'Cartão de crédito' : item.paymentMode === 'reserve-plans' ? 'Reserva de planos' : 'Outro'}</small></td><td>{dateBR(item.date)}</td><td>{item.type === 'income' ? <span className="status-pill status-received">Receita</span> : <span className="status-pill">{item.expenseClass ?? 'Essencial'}</span>}</td><td className={item.type === 'income' ? 'positive' : 'negative'}>{showValues ? money(item.amountCents) : '••••'}</td><td><div className="row-actions"><button className="icon-button mini" title={item.type === 'expense' ? 'Editar despesa' : 'Editar receita'} aria-label={item.type === 'expense' ? 'Editar despesa' : 'Editar receita'} onClick={() => { setEditing(item); setCopying(null); setModal(true); }}><Pencil size={14}/></button><button className="icon-button mini" title="Copiar movimentação" aria-label="Copiar movimentação" onClick={() => { setEditing(null); setCopying(item); setCopyingPurchase(null); setModal(true); }}><Copy size={14}/></button><button className="icon-button mini danger-icon" title="Excluir" onClick={() => { void act(() => deleteTransaction(item.id)); }}><Trash2 size={14}/></button></div></td></tr>; })() : (() => { const installment = row.item; const purchase = data.purchases.find((entry) => entry.id === installment.purchaseId); const card = data.cards.find((entry) => entry.id === installment.cardId); return <tr key={`installment-${installment.id}`}><td><div className="table-title"><span className="tx-type-icon expense"><CreditCard size={14}/></span><div><strong>{purchase?.description ?? 'Compra parcelada'}</strong><small className="subline">Parcela {installment.number}/{installment.count}</small></div></div></td><td>{data.categories.find((cat) => cat.id === purchase?.categoryId)?.name ?? '—'}</td><td>{card?.name ?? 'Cartão'}<small className="subline">Cartão de crédito</small></td><td>{dateBR(purchase?.purchaseDate ?? installment.dueDate)}</td><td><span className="status-pill">{purchase?.expenseClass ?? 'Essencial'}</span></td><td className="negative">{showValues ? money(installment.amountCents) : '••••'}</td><td><div className="row-actions">{purchase && <><button className="icon-button mini" title="Editar parcelamento completo" aria-label="Editar parcelamento completo" onClick={() => setEditingPurchase(purchase)}><Pencil size={14}/></button><button className="icon-button mini" title="Copiar compra" aria-label="Copiar compra" onClick={() => { setCopyingPurchase(purchase); setCopying(null); setModal(false); }}><Copy size={14}/></button><button className="icon-button mini danger-icon" title="Excluir compra e todas as parcelas" aria-label="Excluir compra e todas as parcelas" onClick={() => { void act(() => deletePurchase(purchase.id), 'Compra e todas as parcelas excluídas.'); }}><Trash2 size={14}/></button></>}</div></td></tr>; })())}</tbody></table>{!movementRows.length && <TableEmpty text="Nenhuma movimentação encontrada para os filtros selecionados."/>}</div><div className="movement-totals" aria-live="polite"><div className="movement-total expense"><span>Total gasto</span><strong>{showValues ? money(movementTotals.expensesCents) : '••••'}</strong></div><div className="movement-total income"><span>Total que entrou</span><strong>{showValues ? money(movementTotals.incomeCents) : '••••'}</strong></div></div></Panel>
+    {modal && <TransactionModal data={data} month={month} editing={editing} copyFrom={copying} privateSectionsUnlocked={privateSectionsUnlocked} onClose={() => { setModal(false); setEditing(null); setCopying(null); }} onSubmit={submit}/> }
+    {copyingPurchase && <PurchaseModal data={data} initialPurchase={copyingPurchase} onClose={() => setCopyingPurchase(null)} act={act}/ >}
     {editingPurchase && <PurchaseEditModal purchase={editingPurchase} data={data} act={act} onClose={() => setEditingPurchase(null)}/> }
   </>;
 }
@@ -579,11 +591,12 @@ function StatusPill({ status }: { status: Transaction['status'] }) {
   const map: Record<Transaction['status'], string> = { paid: 'Pago', pending: 'Pendente', received: 'Recebido', receivable: 'A receber', cancelled: 'Cancelado' };
   return <span className={`status-pill status-${status}`}>{map[status]}</span>;
 }
-function TransactionModal({ data, month, editing, privateSectionsUnlocked, onClose, onSubmit }: { data: Snapshot; month: string; editing: Transaction | null; privateSectionsUnlocked: boolean; onClose: () => void; onSubmit: (form: FormData) => Promise<void> }) {
+function TransactionModal({ data, month, editing, copyFrom, privateSectionsUnlocked, onClose, onSubmit }: { data: Snapshot; month: string; editing: Transaction | null; copyFrom: Transaction | null; privateSectionsUnlocked: boolean; onClose: () => void; onSubmit: (form: FormData) => Promise<void> }) {
   const currentDate = today();
-  const initialDate = editing?.date ?? (currentDate.slice(0, 7) === month ? currentDate : `${month}-01`);
-  const [type, setType] = useState<'income' | 'expense'>(editing?.type ?? 'expense');
-  const [mode, setMode] = useState<Transaction['paymentMode']>(editing?.paymentMode ?? 'pix');
+  const source = editing ?? copyFrom;
+  const initialDate = editing?.date ?? (copyFrom ? currentDate : currentDate.slice(0, 7) === month ? currentDate : `${month}-01`);
+  const [type, setType] = useState<'income' | 'expense'>(source?.type ?? 'expense');
+  const [mode, setMode] = useState<Transaction['paymentMode']>(source?.paymentMode ?? 'pix');
   const paymentModeOptions: Array<{ value: Transaction['paymentMode']; label: string }> = [
     { value: 'pix', label: 'Pix' },
     { value: 'cash', label: 'Dinheiro' },
@@ -592,23 +605,25 @@ function TransactionModal({ data, month, editing, privateSectionsUnlocked, onClo
     ...(type === 'expense' && privateSectionsUnlocked ? [{ value: 'reserve-plans' as const, label: 'Reserva de planos' }] : []),
     { value: 'other', label: 'Outro' },
   ];
-  const existingSplits = editing ? data.debtors.filter((item) => item.sharedExpenseId === editing.id) : [];
+  const existingSplits = editing
+    ? data.debtors.filter((item) => item.sharedExpenseId === editing.id)
+    : copyFrom ? data.debtors.filter((item) => item.sharedExpenseId === copyFrom.id) : [];
   const knownPeople = Array.from(new Set(data.debtors.map((item) => item.person.trim()).filter(Boolean)));
   const [linkedDebts, setLinkedDebts] = useState<DebtLinkDraft[]>(existingSplits.map((item) => ({
-    id: item.id, person: item.person, amount: fromCents(item.originalCents),
+    id: editing ? item.id : undefined, person: item.person, amount: fromCents(item.originalCents),
   })));
-  const [expenseClass, setExpenseClass] = useState<NonNullable<Transaction['expenseClass']>>(editing?.expenseClass ?? 'Essencial');
-  const [amount, setAmount] = useState(editing ? fromCents(editing.amountCents) : '');
+  const [expenseClass, setExpenseClass] = useState<NonNullable<Transaction['expenseClass']>>(source?.expenseClass ?? 'Essencial');
+  const [amount, setAmount] = useState(source ? fromCents(source.amountCents) : '');
   const [purchaseDate, setPurchaseDate] = useState(initialDate);
   const [firstDueMonth, setFirstDueMonth] = useState(addMonths(initialDate.slice(0, 7), 1));
   const [saving, setSaving] = useState(false);
   const onFormSubmit = async (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); setSaving(true); try { await onSubmit(new FormData(e.currentTarget)); } finally { setSaving(false); } };
-  return <Modal title={editing ? 'Editar movimentação' : 'Nova movimentação'} onClose={onClose}><form className="form-grid" onSubmit={onFormSubmit}>
+  return <Modal title={editing ? 'Editar movimentação' : copyFrom ? 'Copiar movimentação' : 'Nova movimentação'} onClose={onClose}><form className="form-grid" onSubmit={onFormSubmit}>
     <Field label="Tipo"><select name="type" value={type} onChange={(e) => { const next = e.target.value as 'income' | 'expense'; setType(next); if (next === 'income' && mode === 'card-credit') setMode('pix'); }}><option value="expense">Despesa</option><option value="income">Receita</option></select></Field>
-    <Field label="Descrição" wide><input name="description" required defaultValue={editing?.description}/></Field>
+    <Field label="Descrição" wide><input name="description" required defaultValue={source?.description}/></Field>
     <Field label="Valor total da conta (R$)"><MoneyInput name="amount" required value={amount} onChange={setAmount}/><small className="subline">Use fórmulas como =35,90/5 ou 40*3. Aceita +, −, ×, ÷ e parênteses; o resultado é calculado ao sair do campo.</small></Field>
     <Field label={mode === 'card-credit' ? 'Data da compra' : 'Data'}><input name="date" type="date" required value={purchaseDate} onChange={(e) => { setPurchaseDate(e.target.value); setFirstDueMonth(addMonths(e.target.value.slice(0, 7), 1)); }}/></Field>
-    <Field label="Categoria"><select name="categoryId" defaultValue={editing?.categoryId ?? ''}><option value="">Sem categoria</option>{data.categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></Field>
+    <Field label="Categoria"><select name="categoryId" defaultValue={source?.categoryId ?? ''}><option value="">Sem categoria</option>{data.categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></Field>
     {type === 'expense' && <Field label="Classificação da despesa"><select name="expenseClass" value={expenseClass} onChange={(e) => setExpenseClass(e.target.value as NonNullable<Transaction['expenseClass']>)}><option value="Investimento">Investimento</option><option value="Essencial">Essencial</option><option value="Supérfluo">Supérfluo</option></select></Field>}
     <Field label="Forma de pagamento"><select name="paymentMode" value={mode} onChange={(e) => setMode(e.target.value as Transaction['paymentMode'])}>{paymentModeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></Field>
     <input type="hidden" name="sharedWith" value={type === 'expense' ? JSON.stringify(linkedDebts.filter((item) => item.person.trim() || item.amount.trim()).map((item) => ({ id: item.id, person: item.person, amountCents: toCents(item.amount) }))) : '[]'}/>
@@ -619,11 +634,11 @@ function TransactionModal({ data, month, editing, privateSectionsUnlocked, onClo
       <Field label="Mês da primeira fatura"><input name="firstDueMonth" type="month" value={firstDueMonth} onChange={(e) => setFirstDueMonth(e.target.value)} required/></Field>
       <div className="form-footnote"><CreditCard size={15}/> A compra fica registrada na data informada. A primeira fatura começa automaticamente no mês seguinte; ajuste-a caso o cartão ainda feche no mês da compra. As parcelas vencem no dia de vencimento cadastrado do cartão.</div>
     </>}
-    {mode !== 'other' && mode !== 'card-credit' && mode !== 'reserve-plans' && <Field label={mode === 'cash' ? 'Carteira de dinheiro' : 'Conta utilizada'}><select name="accountId" required defaultValue={editing?.accountId ?? (mode === 'cash' ? data.accounts.find((a) => a.type === 'cash')?.id : '')}><option value="">Selecione a conta</option>{data.accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></Field>}
+    {mode !== 'other' && mode !== 'card-credit' && mode !== 'reserve-plans' && <Field label={mode === 'cash' ? 'Carteira de dinheiro' : 'Conta utilizada'}><select name="accountId" required defaultValue={source?.accountId ?? (mode === 'cash' ? data.accounts.find((a) => a.type === 'cash')?.id : '')}><option value="">Selecione a conta</option>{data.accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></Field>}
     {mode === 'reserve-plans' && <><input type="hidden" name="reserveId" value={data.reserves.find((reserve) => reserve.name.trim().toLocaleLowerCase('pt-BR') === 'planos' && !reserve.closed)?.id ?? ''}/><div className="form-footnote"><PiggyBank size={15}/> O valor será retirado diretamente da caixinha Planos. O saldo disponível será validado ao salvar.</div></>}
-    <Field label="Observações" wide><textarea name="notes" rows={2} defaultValue={editing?.notes}/></Field>
+    <Field label="Observações" wide><textarea name="notes" rows={2} defaultValue={source?.notes}/></Field>
     {mode !== 'card-credit' && <div className="form-footnote"><ShieldCheck size={15}/> Para compras no crédito, selecione essa forma de pagamento para registrar cartão, quantidade de parcelas e primeira fatura.</div>}
-    <div className="form-actions"><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button type="submit" disabled={saving || (mode === 'card-credit' && !data.cards.length)}>{saving ? 'Salvando…' : editing ? 'Salvar alterações' : 'Salvar movimentação'}</Button></div>
+    <div className="form-actions"><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button type="submit" disabled={saving || (mode === 'card-credit' && !data.cards.length)}>{saving ? 'Salvando…' : editing ? 'Salvar alterações' : copyFrom ? 'Salvar cópia' : 'Salvar movimentação'}</Button></div>
   </form></Modal>;
 }
 function CategoriesPage({ data, act }: CommonProps) {
@@ -661,12 +676,12 @@ function AccountModal({ editing, onClose, act }: { editing: Account | null; onCl
   return <Modal title={editing ? 'Editar conta' : 'Cadastrar conta'} onClose={onClose}><div className="form-grid"><Field label="Nome da conta"><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Inter principal"/></Field><Field label="Instituição"><input value={institution} onChange={(e) => setInstitution(e.target.value)} placeholder="Ex.: Inter"/></Field><Field label="Tipo"><select value={type} onChange={(e) => setType(e.target.value as Account['type'])}><option value="checking">Conta corrente</option><option value="savings">Poupança</option><option value="payment">Conta de pagamento</option><option value="cash">Dinheiro</option><option value="other">Outro</option></select></Field><Field label="Saldo inicial (R$)"><MoneyInput value={balance} onChange={setBalance}/></Field><div className="form-actions"><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button onClick={submit}>Salvar conta</Button></div></div></Modal>;
 }
 
-function CardsPage({ data, showValues, act, revision }: CommonProps) {
+function CardsPage({ data, showValues, act, revision, onOpenCardPurchases }: CommonProps & { onOpenCardPurchases: (cardId: string) => void }) {
   const [metrics, setMetrics] = useState<Awaited<ReturnType<typeof getCardMetrics>>>([]);
   const [modal, setModal] = useState<'card' | 'purchase' | null>(null);
   const [editingCard, setEditingCard] = useState<Card | null>(null);
   useEffect(() => { getCardMetrics().then(setMetrics); }, [revision]);
-  return <><PageHeading eyebrow="CRÉDITO" title="Seus cartões" description="Limites, utilização e compras de crédito centralizados em um só lugar." action={<div className="inline-actions"><Button variant="secondary" onClick={() => setModal('purchase')}><Plus size={16}/> Nova compra</Button><Button onClick={() => { setEditingCard(null); setModal('card'); }}><CreditCard size={16}/> Adicionar cartão</Button></div>}/><div className="cards-overview-grid">{metrics.map(({ card, usedCents, availableCents, nextInvoiceCents }) => <div className="credit-card-visual" style={{ background: `linear-gradient(125deg, ${card.color}, #3b176c)` }} key={card.id}><div className="credit-card-line"><span>NEXO</span><span>••••</span></div><div className="credit-chip"><span/></div><div className="credit-name"><small>{card.institution}</small><strong>{card.name}</strong></div><div className="credit-card-footer"><div><small>DISPONÍVEL</small><strong>{showValues ? money(availableCents) : '••••••'}</strong></div><div><small>FATURA DO MÊS</small><strong>{showValues ? money(nextInvoiceCents) : '••••'}</strong></div></div><div className="card-limit-line"><div style={{ width: `${card.limitCents ? Math.min(100, usedCents / card.limitCents * 100) : 0}%` }}/></div><div className="credit-details"><span>Limite total {showValues ? money(card.limitCents) : '••••'}</span><span>Utilizado {showValues ? money(usedCents) : '••••'}</span></div></div>)}</div><Panel><PanelHeader title="Cartões cadastrados" subtitle="O limite utilizado considera parcelas ainda não liberadas pelo pagamento da fatura."/><div className="table-scroll"><table><thead><tr><th>CARTÃO</th><th>INSTITUIÇÃO</th><th>TIPO</th><th>FECHAMENTO</th><th>VENCIMENTO</th><th>LIMITE</th><th>DISPONÍVEL</th><th></th></tr></thead><tbody>{metrics.map(({ card, usedCents, availableCents }) => <tr key={card.id}><td><strong>{card.name}</strong></td><td>{card.institution}</td><td><span className="status-pill status-received">Crédito</span></td><td>Dia {card.closingDay}</td><td>Dia {card.dueDay}</td><td>{showValues ? money(card.limitCents) : '••••'}</td><td className="positive">{showValues ? money(availableCents) : '••••'}</td><td><div className="row-actions"><Button size="small" variant="secondary" onClick={() => { setEditingCard(card); setModal('card'); }}>Editar</Button><button className="icon-button mini danger-icon" title="Excluir cartão e compras vinculadas" onClick={() => { void act(() => deleteCard(card.id), 'Cartão e compras vinculadas removidos.'); }}><Trash2 size={14}/></button></div></td></tr>)}</tbody></table>{!metrics.length && <TableEmpty text="Cadastre seu primeiro cartão para acompanhar o limite."/>}</div></Panel>{modal === 'card' && <CardModal data={data} editing={editingCard} onClose={() => { setModal(null); setEditingCard(null); }} act={act}/>}{modal === 'purchase' && <PurchaseModal data={data} onClose={() => setModal(null)} act={act}/>}</>;
+  return <><PageHeading eyebrow="CRÉDITO" title="Seus cartões" description="Limites, utilização e compras de crédito centralizados em um só lugar." action={<div className="inline-actions"><Button variant="secondary" onClick={() => setModal('purchase')}><Plus size={16}/> Nova compra</Button><Button onClick={() => { setEditingCard(null); setModal('card'); }}><CreditCard size={16}/> Adicionar cartão</Button></div>}/><div className="cards-overview-grid">{metrics.map(({ card, usedCents, availableCents, nextInvoiceCents }) => <div className="credit-card-visual" style={{ background: `linear-gradient(125deg, ${card.color}, #3b176c)` }} key={card.id} role="button" tabIndex={0} aria-label={`Ver compras de ${card.name}`} onClick={() => onOpenCardPurchases(card.id)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onOpenCardPurchases(card.id); } }}><div className="credit-card-line"><span>NEXO</span><span>••••</span></div><div className="credit-chip"><span/></div><div className="credit-name"><small>{card.institution}</small><strong>{card.name}</strong></div><div className="credit-card-footer"><div><small>DISPONÍVEL</small><strong>{showValues ? money(availableCents) : '••••••'}</strong></div><div><small>FATURA DO MÊS</small><strong>{showValues ? money(nextInvoiceCents) : '••••'}</strong></div></div><div className="card-limit-line"><div style={{ width: `${card.limitCents ? Math.min(100, usedCents / card.limitCents * 100) : 0}%` }}/></div><div className="credit-details"><span>Limite total {showValues ? money(card.limitCents) : '••••'}</span><span>Utilizado {showValues ? money(usedCents) : '••••'}</span></div></div>)}</div><Panel><PanelHeader title="Cartões cadastrados" subtitle="O limite utilizado considera parcelas ainda não liberadas pelo pagamento da fatura."/><div className="table-scroll"><table><thead><tr><th>CARTÃO</th><th>INSTITUIÇÃO</th><th>TIPO</th><th>FECHAMENTO</th><th>VENCIMENTO</th><th>LIMITE</th><th>DISPONÍVEL</th><th></th></tr></thead><tbody>{metrics.map(({ card, usedCents, availableCents }) => <tr key={card.id}><td><button className="invoice-card-name-link" onClick={() => onOpenCardPurchases(card.id)}>{card.name}</button></td><td>{card.institution}</td><td><span className="status-pill status-received">Crédito</span></td><td>Dia {card.closingDay}</td><td>Dia {card.dueDay}</td><td>{showValues ? money(card.limitCents) : '••••'}</td><td className="positive">{showValues ? money(availableCents) : '••••'}</td><td><div className="row-actions"><Button size="small" variant="secondary" onClick={() => { setEditingCard(card); setModal('card'); }}>Editar</Button><button className="icon-button mini danger-icon" title="Excluir cartão e compras vinculadas" onClick={() => { void act(() => deleteCard(card.id), 'Cartão e compras vinculadas removidos.'); }}><Trash2 size={14}/></button></div></td></tr>)}</tbody></table>{!metrics.length && <TableEmpty text="Cadastre seu primeiro cartão para acompanhar o limite."/>}</div></Panel>{modal === 'card' && <CardModal data={data} editing={editingCard} onClose={() => { setModal(null); setEditingCard(null); }} act={act}/>}{modal === 'purchase' && <PurchaseModal data={data} onClose={() => setModal(null)} act={act}/>}</>;
 }
 function CardModal({ data, editing, onClose, act }: { data: Snapshot; editing: Card | null; onClose: () => void; act: CommonProps['act'] }) {
   const [form, setForm] = useState({ name: editing?.name ?? '', institution: editing?.institution ?? data.accounts.find((a) => a.type !== 'cash' && a.institution !== 'Dinheiro')?.institution ?? 'Inter', brand: editing?.brand ?? 'Visa', limit: fromCents(editing?.limitCents ?? 0), closingDay: String(editing?.closingDay ?? 1), dueDay: String(editing?.dueDay ?? 10), color: editing?.color ?? '#6d28d9' });
@@ -708,14 +723,17 @@ function DebtLinksEditor({ items, onChange, knownPeople, listId }: {
   </div>;
 }
 
-function PurchaseModal({ data, onClose, act }: { data: Snapshot; onClose: () => void; act: CommonProps['act'] }) {
+function PurchaseModal({ data, onClose, act, initialPurchase = null }: { data: Snapshot; onClose: () => void; act: CommonProps['act']; initialPurchase?: Purchase | null }) {
+  const initialCard = data.cards.find((card) => card.id === initialPurchase?.cardId) ?? data.cards[0];
   const [form, setForm] = useState({
-    description: '', total: '', cardId: data.cards[0]?.id ?? '', categoryId: '',
-    expenseClass: 'Essencial' as NonNullable<Transaction['expenseClass']>,
-    purchaseDate: today(), firstDueMonth: suggestFirstInvoiceMonth(today(), data.cards[0]),
-    installmentsCount: '1', notes: '',
+    description: initialPurchase?.description ?? '', total: initialPurchase ? fromCents(initialPurchase.totalCents) : '', cardId: initialPurchase?.cardId ?? data.cards[0]?.id ?? '', categoryId: initialPurchase?.categoryId ?? '',
+    expenseClass: (initialPurchase?.expenseClass ?? 'Essencial') as NonNullable<Transaction['expenseClass']>,
+    purchaseDate: today(), firstDueMonth: suggestFirstInvoiceMonth(today(), initialCard),
+    installmentsCount: String(initialPurchase?.installmentsCount ?? 1), notes: initialPurchase?.notes ?? '',
   });
-  const [linkedDebts, setLinkedDebts] = useState<DebtLinkDraft[]>([]);
+  const [linkedDebts, setLinkedDebts] = useState<DebtLinkDraft[]>(initialPurchase
+    ? data.debtors.filter((item) => item.sharedPurchaseId === initialPurchase.id).map((item) => ({ person: item.person, amount: fromCents(item.originalCents) }))
+    : []);
   const knownPeople = Array.from(new Set(data.debtors.map((item) => item.person.trim()).filter(Boolean)));
   const submit = () => {
     const sharedWith = linkedDebts
@@ -729,7 +747,7 @@ function PurchaseModal({ data, onClose, act }: { data: Snapshot; onClose: () => 
       categoryId: form.categoryId || undefined, sharedWith,
     }), success).then((ok) => { if (ok) onClose(); });
   };
-  return <Modal title="Registrar compra no crédito" onClose={onClose}>
+  return <Modal title={initialPurchase ? 'Copiar compra no crédito' : 'Registrar compra no crédito'} onClose={onClose}>
     <div className="form-grid">
       <Field label="Descrição" wide><input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })}/></Field>
       <Field label="Valor total (R$)"><MoneyInput value={form.total} onChange={(total) => setForm({ ...form, total })}/></Field>
@@ -742,7 +760,7 @@ function PurchaseModal({ data, onClose, act }: { data: Snapshot; onClose: () => 
       <DebtLinksEditor items={linkedDebts} onChange={setLinkedDebts} knownPeople={knownPeople} listId="nexo-purchase-debt-people"/>
       <Field label="Observações" wide><textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })}/></Field>
       <div className="form-footnote field-wide"><CreditCard size={15}/> A primeira fatura é sugerida pelo fechamento do cartão. Se a compra ocorreu após o fechamento, a primeira parcela vai para o mês seguinte; você ainda pode ajustar o mês manualmente.</div>
-      <div className="form-actions"><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button onClick={submit} disabled={!data.cards.length}>Criar parcelamento</Button></div>
+      <div className="form-actions"><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button onClick={submit} disabled={!data.cards.length}>{initialPurchase ? 'Salvar cópia' : 'Criar parcelamento'}</Button></div>
     </div>
   </Modal>;
 }
@@ -805,13 +823,88 @@ function PurchaseEditModal({ purchase, data, act, onClose }: {
   </Modal>;
 }
 
-function InvoicesPage({ data, month, setMonth, showValues, act, revision }: CommonProps) {
+function InvoicesPage({ data, month, setMonth, showValues, act, revision, selectedCardId, onSelectCard }: CommonProps & {
+  selectedCardId: string | null;
+  onSelectCard: (cardId: string | null) => void;
+}) {
   const [payments, setPayments] = useState<InvoicePayment[]>([]);
   const [installments, setInstallments] = useState<Awaited<ReturnType<typeof getInstallmentsForMonth>>>([]);
   const [modal, setModal] = useState(false);
-  useEffect(() => { Promise.all([db.invoicePayments.where('month').equals(month).toArray(), getInstallmentsForMonth(month)]).then(([p, i]) => { setPayments(p); setInstallments(i); }); }, [month, revision]);
-  const grouped = data.cards.map((card) => { const rows = installments.filter((item) => item.cardId === card.id); return { card, total: rows.reduce((sum, item) => sum + item.amountCents, 0), paid: rows.reduce((sum, item) => sum + item.paidCents, 0) }; });
-  return <><PageHeading eyebrow="FATURAS" title="Acompanhe e pague suas faturas" description="Pagar uma fatura debita uma conta e libera o limite, sem criar uma segunda despesa." action={<div className="inline-actions"><MonthSelector month={month} setMonth={setMonth}/><Button onClick={() => setModal(true)}><Plus size={16}/> Registrar pagamento</Button></div>}/><div className="invoice-cards">{grouped.map(({ card, total, paid }) => <Panel key={card.id} className="invoice-card"><div className="invoice-card-head"><div className="bank-icon"><CreditCard size={17}/></div><div><strong>{card.name}</strong><small>{card.institution}</small></div></div><div className="invoice-total"><span>Fatura do período</span><strong>{showValues ? money(total) : '••••••'}</strong></div><div className="progress-track"><i style={{ width: `${total ? Math.min(100, paid / total * 100) : 0}%` }}/></div><div className="invoice-foot"><span>Alocado como pago</span><strong>{showValues ? money(paid) : '••••'}</strong></div><div className="invoice-foot"><span>Em aberto</span><strong>{showValues ? money(Math.max(0, total - paid)) : '••••'}</strong></div></Panel>)}</div><Panel><PanelHeader title="Pagamentos registrados" subtitle="Histórico de pagamentos da fatura selecionada."/><div className="table-scroll"><table><thead><tr><th>CARTÃO</th><th>CONTA DE PAGAMENTO</th><th>DATA</th><th>VALOR PAGO</th><th></th></tr></thead><tbody>{payments.map((payment) => <tr key={payment.id}><td>{data.cards.find((c) => c.id === payment.cardId)?.name ?? '—'}</td><td>{data.accounts.find((a) => a.id === payment.accountId)?.name ?? '—'}</td><td>{dateBR(payment.date)}</td><td className="negative">{showValues ? money(payment.amountCents) : '••••'}</td><td><button className="icon-button mini danger-icon" title="Excluir pagamento e reabrir parcelas" onClick={() => { void act(() => deleteInvoicePayment(payment.id), 'Pagamento removido e parcelas reabertas.'); }}><Trash2 size={14}/></button></td></tr>)}</tbody></table>{!payments.length && <TableEmpty text="Nenhum pagamento registrado neste mês."/>}</div></Panel>{modal && <InvoicePaymentModal data={data} month={month} onClose={() => setModal(false)} act={act}/>}</>;
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      db.invoicePayments.where('month').equals(month).toArray(),
+      getInstallmentsForMonth(month),
+    ]).then(([rows, monthInstallments]) => {
+      if (!active) return;
+      setPayments(rows);
+      setInstallments(monthInstallments);
+    });
+    return () => { active = false; };
+  }, [month, revision]);
+
+  const visibleCards = data.cards.filter((card) => !selectedCardId || card.id === selectedCardId);
+  const grouped = visibleCards.map((card) => {
+    const rows = installments.filter((item) => item.cardId === card.id);
+    return { card, total: rows.reduce((sum, item) => sum + item.amountCents, 0), paid: rows.reduce((sum, item) => sum + item.paidCents, 0) };
+  });
+  const purchaseById = new Map(data.purchases.map((purchase) => [purchase.id, purchase]));
+  const debtorPurchaseIds = new Set(data.debtors.map((debtor) => debtor.sharedPurchaseId).filter((id): id is string => Boolean(id)));
+  const isDebtorInstallment = (item: Installment) => {
+    const purchase = purchaseById.get(item.purchaseId);
+    return Boolean(purchase?.isDebtorCredit || purchase?.isFamilyDebt || debtorPurchaseIds.has(item.purchaseId));
+  };
+  const visibleInstallments = installments.filter((item) => !selectedCardId || item.cardId === selectedCardId);
+  const ownInstallments = visibleInstallments.filter((item) => !isDebtorInstallment(item));
+  const debtInstallments = visibleInstallments.filter(isDebtorInstallment);
+  const renderInstallmentRows = (rows: Installment[]) => rows.map((item) => {
+    const purchase = purchaseById.get(item.purchaseId);
+    const linkedPeople = data.debtors.filter((debtor) => debtor.sharedPurchaseId === item.purchaseId).map((debtor) => debtor.person);
+    const status = item.paidCents >= item.amountCents ? 'Paga' : item.paidCents > 0 ? 'Parcial' : 'Em aberto';
+    return <tr key={item.id}>
+      <td><strong>{purchase?.description ?? 'Compra no crédito'}</strong>{linkedPeople.length > 0 && <small className="subline">Devedores: {linkedPeople.join(', ')}</small>}{purchase?.isFamilyDebt && !linkedPeople.length && <small className="subline">Família</small>}</td>
+      <td>{item.number}/{item.count}</td>
+      <td>{purchase ? dateBR(purchase.purchaseDate) : '—'}</td>
+      <td>{showValues ? money(purchase?.totalCents ?? item.amountCents) : '••••'}</td>
+      <td>{showValues ? money(item.amountCents) : '••••'}</td>
+      <td><span className={`status-pill ${status === 'Paga' ? 'status-received' : 'status-pending'}`}>{status}</span></td>
+    </tr>;
+  });
+  const paymentsForCard = payments.filter((payment) => !selectedCardId || payment.cardId === selectedCardId);
+
+  return <>
+    <PageHeading eyebrow="FATURAS" title={selectedCardId ? 'Compras da fatura' : 'Acompanhe e pague suas faturas'} description="Consulte as compras que formam cada fatura, separe suas parcelas das dívidas e registre pagamentos." action={<div className="inline-actions"><MonthSelector month={month} setMonth={setMonth}/><Button onClick={() => setModal(true)}><Plus size={16}/> Registrar pagamento</Button></div>}/>
+    <div className="invoice-filter-row">
+      <div><strong>Cartão selecionado</strong><small>{monthBR(month)} · {visibleInstallments.length} parcela(s) na fatura</small></div>
+      <select aria-label="Filtrar faturas por cartão" value={selectedCardId ?? 'all'} onChange={(event) => onSelectCard(event.target.value === 'all' ? null : event.target.value)}>
+        <option value="all">Todos os cartões</option>
+        {data.cards.map((card) => <option key={card.id} value={card.id}>{card.name}</option>)}
+      </select>
+    </div>
+    <div className="invoice-cards">{grouped.map(({ card, total, paid }) => <Panel key={card.id} className="invoice-card">
+      <div className="invoice-card-head"><div className="bank-icon"><CreditCard size={17}/></div><div><strong>{card.name}</strong><small>{card.institution}</small></div></div>
+      <div className="invoice-total"><span>Fatura do período</span><strong>{showValues ? money(total) : '••••••'}</strong></div>
+      <div className="progress-track"><i style={{ width: `${total ? Math.min(100, paid / total * 100) : 0}%` }}/></div>
+      <div className="invoice-foot"><span>Alocado como pago</span><strong>{showValues ? money(paid) : '••••'}</strong></div>
+      <div className="invoice-foot"><span>Em aberto</span><strong>{showValues ? money(Math.max(0, total - paid)) : '••••'}</strong></div>
+      <button className="link-button invoice-view-purchases" onClick={() => onSelectCard(card.id)}>Ver compras desta fatura <ArrowRight size={13}/></button>
+    </Panel>)}</div>
+    <Panel className="invoice-purchases-panel">
+      <PanelHeader title="Compras desta fatura" subtitle="Cada linha representa uma parcela que compõe o mês selecionado."/>
+      <div className="invoice-installment-grid">
+        <section className="invoice-purchase-group">
+          <div className="invoice-purchase-heading"><h3>Minhas parcelas</h3><span>{ownInstallments.length} item(ns)</span></div>
+          <div className="table-scroll"><table><thead><tr><th>COMPRA</th><th>PARCELA</th><th>DATA DA COMPRA</th><th>VALOR TOTAL</th><th>VALOR NA FATURA</th><th>STATUS</th></tr></thead><tbody>{renderInstallmentRows(ownInstallments)}</tbody></table>{!ownInstallments.length && <TableEmpty text="Nenhuma parcela própria nesta fatura."/>}</div>
+        </section>
+        <section className="invoice-purchase-group">
+          <div className="invoice-purchase-heading"><h3>Parcelas de dívidas</h3><span>{debtInstallments.length} item(ns)</span></div>
+          <div className="table-scroll"><table><thead><tr><th>COMPRA / DÍVIDA</th><th>PARCELA</th><th>DATA DA COMPRA</th><th>VALOR TOTAL</th><th>VALOR NA FATURA</th><th>STATUS</th></tr></thead><tbody>{renderInstallmentRows(debtInstallments)}</tbody></table>{!debtInstallments.length && <TableEmpty text="Nenhuma parcela de dívida nesta fatura."/>}</div>
+        </section>
+      </div>
+    </Panel>
+    <Panel><PanelHeader title="Pagamentos registrados" subtitle="Histórico de pagamentos da fatura selecionada."/><div className="table-scroll"><table><thead><tr><th>CARTÃO</th><th>CONTA DE PAGAMENTO</th><th>DATA</th><th>VALOR PAGO</th><th></th></tr></thead><tbody>{paymentsForCard.map((payment) => <tr key={payment.id}><td>{data.cards.find((card) => card.id === payment.cardId)?.name ?? '—'}</td><td>{data.accounts.find((account) => account.id === payment.accountId)?.name ?? '—'}</td><td>{dateBR(payment.date)}</td><td className="negative">{showValues ? money(payment.amountCents) : '••••'}</td><td><button className="icon-button mini danger-icon" title="Excluir pagamento e reabrir parcelas" onClick={() => { void act(() => deleteInvoicePayment(payment.id), 'Pagamento removido e parcelas reabertas.'); }}><Trash2 size={14}/></button></td></tr>)}</tbody></table>{!paymentsForCard.length && <TableEmpty text="Nenhum pagamento registrado neste cartão e mês."/>}</div></Panel>
+    {modal && <InvoicePaymentModal data={data} month={month} onClose={() => setModal(false)} act={act}/>}
+  </>;
 }
 function InvoicePaymentModal({ data, month, onClose, act }: { data: Snapshot; month: string; onClose: () => void; act: CommonProps['act'] }) {
   const [form, setForm] = useState({ cardId: data.cards[0]?.id ?? '', accountId: data.accounts[0]?.id ?? '', amount: '', date: today() });
@@ -1002,7 +1095,7 @@ function ReservesPage({ data, showValues, revision, act }: CommonProps) {
 }
 
 function ReserveModal({ editing, onClose, act }: { editing: Reserve | null; onClose: () => void; act: CommonProps['act'] }) {
-  const [form, setForm] = useState({ name: editing?.name ?? '', target: fromCents(editing?.targetCents ?? 0), date: editing?.targetDate ?? '', notes: editing?.notes ?? '', annualYieldPercent: String(editing?.annualYieldPercent ?? 0) });
+  const [form, setForm] = useState({ name: editing?.name ?? '', target: fromCents(editing?.targetCents ?? 0), date: editing?.targetDate ?? '', notes: editing?.notes ?? '', annualYieldPercent: String(editing?.annualYieldPercent ?? 14.33) });
   const submit = () => act(() => saveReserve({ id: editing?.id, name: form.name, targetCents: toCents(form.target), targetDate: form.date || undefined, notes: form.notes, closed: editing?.closed ?? false, annualYieldPercent: Number(form.annualYieldPercent) }), editing ? 'Caixinha atualizada.' : 'Caixinha criada.').then((ok) => { if (ok) onClose(); });
   return <Modal title={editing ? 'Editar caixinha' : 'Criar caixinha'} onClose={onClose}><div className="form-grid">
     <Field label="Nome do objetivo"><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ex.: Viagem"/></Field>

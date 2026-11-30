@@ -125,6 +125,12 @@ test('taxa anual da caixinha é convertida para 252 dias úteis', () => {
   assert.ok(Math.abs(Math.pow(1 + daily, 252) - 1.14) < 1e-10);
 });
 
+test('taxa padrão da caixinha rende 14,33% ao ano com capitalização em 252 dias úteis', () => {
+  const daily = calculateDailyReserveRate(14.33);
+  assert.ok(daily > 0 && daily < 0.001);
+  assert.ok(Math.abs(Math.pow(1 + daily, 252) - 1.1433) < 1e-10);
+});
+
 test('calendário bancário brasileiro exclui fins de semana e feriados móveis e fixos', () => {
   assert.equal(isBrazilBankBusinessDay('2026-03-02'), true);
   assert.equal(isBrazilBankBusinessDay('2026-11-28'), false); // sábado

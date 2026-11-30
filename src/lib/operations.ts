@@ -1168,7 +1168,7 @@ export async function receiveDebtorPayment(input: { debtorId: string; accountId:
 
 export async function saveReserve(input: Omit<Reserve, 'id' | 'createdAt'> & { id?: string }) {
   if (!input.name.trim() || !Number.isSafeInteger(input.targetCents) || input.targetCents < 0) throw new Error('Informe nome e uma meta válida.');
-  const annualYieldPercent = input.annualYieldPercent ?? 0;
+  const annualYieldPercent = input.annualYieldPercent ?? 14.33;
   if (!Number.isFinite(annualYieldPercent) || annualYieldPercent < 0 || annualYieldPercent > 100) throw new Error('Informe um rendimento anual entre 0% e 100%.');
   if (input.id) await processReserveYields();
   const existing = input.id ? await db.reserves.get(input.id) : undefined;
@@ -1199,7 +1199,7 @@ export async function processReserveYields(referenceDate = today()) {
       let balance = moves
         .filter((move) => move.date <= lastDate)
         .reduce((sum, move) => sum + reserveMovementDelta(move.type, move.amountCents), 0);
-      const annualRate = reserve.annualYieldPercent ?? 0;
+      const annualRate = reserve.annualYieldPercent ?? 14.33;
       const dailyRate = annualRate > 0 ? calculateDailyReserveRate(annualRate) : 0;
       let remainderCents = reserve.yieldRemainderCents ?? 0;
       const cursor = new Date(`${lastDate}T00:00:00.000Z`);
