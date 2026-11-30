@@ -247,7 +247,7 @@ export default function App() {
         <div className="brand-lockup"><div className="brand-mark">N</div><div><strong>nexo</strong><span>FINANÇAS PESSOAIS</span></div><button className="icon-button sidebar-close" onClick={() => setMobileNav(false)} aria-label="Fechar menu"><X size={18}/></button></div>
         <div className="profile-card"><div className="profile-avatar">NP</div><div><strong>Meu espaço</strong><span>Dados neste dispositivo</span></div><ShieldCheck size={16} className="profile-shield"/></div>
         <nav className="side-nav">
-          {navGroups.map((group) => <section key={group.title} className="nav-group"><div className="nav-group-title">{group.title}</div>{group.items.filter((item) => privateSectionsUnlocked || (item.key !== 'debtors' && item.key !== 'wishlist' && item.key !== 'templates')).map((item) => {
+          {navGroups.map((group) => <section key={group.title} className="nav-group"><div className="nav-group-title">{group.title}</div>{group.items.filter((item) => privateSectionsUnlocked || (item.key !== 'debtors' && item.key !== 'wishlist')).map((item) => {
             const Icon = item.icon;
             return <button key={item.key} className={`nav-item ${page === item.key ? 'active' : ''}`} onClick={() => navigate(item.key)}><Icon size={17}/><span>{item.label}</span>{item.key === 'dashboard' && <i className="nav-dot"/>}</button>;
           })}</section>)}
