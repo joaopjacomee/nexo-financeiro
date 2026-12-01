@@ -118,7 +118,7 @@ export function InsightsPage({ month, setMonth, showValues, revision }: CommonPr
     {!insights ? <Panel><div className="info-note"><Activity size={17}/> Calculando seus indicadores...</div></Panel> : <>
       <div className="stat-grid stat-grid-three">
         <StatCard label="Gastos no período" value={money(insights.currentExpenseCents)} icon={ArrowUpRight} tone="pink" hidden={!showValues}/>
-        <StatCard label={`Média de ${insights.averageMonths} ${insights.averageMonths === 1 ? 'mês' : 'meses'}`} value={money(insights.averageExpenseCents)} icon={ChartColumnIncreasing} tone="lavender" hidden={!showValues}/>
+        <StatCard label={`Média de ${insights.averageMonths} ${insights.averageMonths === 1 ? 'mês' : 'meses'}`} value={money(insights.averageExpenseCents)} icon={BarChart3} tone="lavender" hidden={!showValues}/>
         <StatCard label="Saldo previsto do mês" value={money(insights.monthSummary.freeCents)} icon={Wallet} tone="green" hidden={!showValues}/>
       </div>
       <div className="insights-grid">
