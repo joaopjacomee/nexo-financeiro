@@ -53,6 +53,7 @@ export async function saveTransaction(input: Omit<Transaction, 'id' | 'createdAt
     .filter(Boolean))).slice(0, 12);
   const value: Transaction = {
     ...transactionInput,
+    categoryId: transactionInput.type === 'income' ? undefined : transactionInput.categoryId,
     tags,
     id: transactionInput.id ?? makeId(),
     month: transactionInput.date.slice(0, 7),
