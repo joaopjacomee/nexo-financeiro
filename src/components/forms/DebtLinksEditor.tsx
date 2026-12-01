@@ -20,8 +20,8 @@ export function DebtLinksEditor({ items, onChange, knownPeople, listId }: {
   };
   return <div className="field-wide debt-links-editor">
     <div className="debt-links-heading">
-      <strong>Vincular valores a receber (opcional)</strong>
-      <span>Digite o nome de uma pessoa já cadastrada ou informe um nome novo para cadastrá-la automaticamente.</span>
+      <strong>Dividir conta com alguém (opcional)</strong>
+      <span>Informe quanto cada pessoa deverá reembolsar. O Nexo marcará a movimentação como dividida e registrará cada valor em Devedores.</span>
     </div>
     {items.map((item, index) => <div className="debt-link-row" key={item.id ?? 'new-' + index}>
       <Field label="Pessoa"><input list={listId} value={item.person} placeholder="Nome da pessoa" onChange={(event) => updateItem(index, { person: event.target.value })}/></Field>
@@ -31,7 +31,7 @@ export function DebtLinksEditor({ items, onChange, knownPeople, listId }: {
     <datalist id={listId}>{knownPeople.map((person) => <option key={person.toLocaleLowerCase('pt-BR')} value={person}/>)}</datalist>
     <div className="debt-links-footer">
       <Button variant="secondary" size="small" onClick={() => onChange([...items, { person: '', amount: '' }])}><Plus size={14}/> Adicionar pessoa</Button>
-      <small>Cada pessoa terá uma dívida individual em Devedores, com o valor informado acima.</small>
+      <small>Os valores informados representam a parte que cada pessoa deverá reembolsar.</small>
     </div>
   </div>;
 }
