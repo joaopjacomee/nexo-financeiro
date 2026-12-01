@@ -33,7 +33,7 @@ import type {
   Transfer,
   WishlistPurchase,
 } from '../types';
-import { captureHistorySnapshot, restoreHistorySnapshot } from "./history";
+import { addPersistentHistory, captureHistorySnapshot, restoreHistorySnapshot } from "./history";
 import type { HistorySnapshot } from "./history";
 import { navGroups, pageTitles } from "./navigation";
 import { PRIVATE_SECTIONS_SESSION_KEY } from "./privateSections";
@@ -118,6 +118,7 @@ export default function App() {
       await action();
       const after = await captureHistorySnapshot();
       if (JSON.stringify(before) !== JSON.stringify(after)) {
+        await addPersistentHistory(before, after).catch((error) => console.error('Não foi possível salvar o histórico persistente.', error));
         historyRef.current = { before, after };
         historyPosition.current = 'after';
         setCanUndo(true);
