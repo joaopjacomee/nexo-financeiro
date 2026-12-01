@@ -136,6 +136,13 @@ export async function initializeDatabase() {
       id: `default-card-${card.institution.toLowerCase()}`, ...card, brand: 'Não informada', kind: 'credit' as const, limitCents: 0, closingDay: 1, dueDay: 10, createdAt: new Date().toISOString(),
     })).filter((card) => banks.some((bank) => bank.institution === card.institution)));
   }
+  // Receita não possui categoria: remove vínculos legados uma única vez.
+  if (!(await db.settings.get('incomeCategoriesRemoved'))) {
+    await db.transaction('rw', db.transactions, db.settings, async () => {
+      await db.transactions.where('type').equals('income').modify({ categoryId: undefined });
+      await db.settings.put({ key: 'incomeCategoriesRemoved', value: true });
+    });
+  }
   const currentMonth = firstUsageMonth();
   if (!(await db.months.get(currentMonth))) {
     await db.months.put({ id: currentMonth, month: currentMonth, createdAt: new Date().toISOString() });
