@@ -17,6 +17,7 @@ export async function saveCard(input: Omit<Card, 'id' | 'createdAt'> & { id?: st
 export async function createCardPurchase(input: {
   description: string; totalCents: number; cardId: string; categoryId?: string; expenseClass?: Transaction['expenseClass']; purchaseDate: string; firstDueMonth: string; installmentsCount: number; notes?: string;
   sharedWith?: SharedDebtInput | SharedDebtInput[];
+  tags?: string[];
 }) {
   if (!input.description.trim()) throw new Error('Informe a descrição da compra.');
   if (!Number.isSafeInteger(input.totalCents) || input.totalCents <= 0) throw new Error('Valor da compra inválido.');
@@ -37,6 +38,7 @@ export async function createCardPurchase(input: {
     id: purchaseId, description: input.description.trim(), totalCents: input.totalCents, cardId: input.cardId,
     categoryId: input.categoryId, expenseClass: input.expenseClass, purchaseDate: input.purchaseDate, firstDueMonth: input.firstDueMonth,
     installmentsCount: input.installmentsCount, createdAt, notes: input.notes,
+    tags: Array.from(new Set((input.tags ?? []).map((tag) => String(tag).trim().replace(/\s+/g, ' ').slice(0, 30)).filter(Boolean))).slice(0, 12),
   };
   const installmentAmounts = splitInstallmentCents(input.totalCents, input.installmentsCount);
   const installments = Array.from({ length: input.installmentsCount }, (_, index) => {
@@ -73,7 +75,7 @@ export async function updateCardPurchase(input: {
   id: string; description: string; totalCents: number; cardId: string;
   categoryId?: string; expenseClass?: Transaction['expenseClass'];
   purchaseDate: string; firstDueMonth: string; installmentsCount: number;
-  notes?: string; sharedWith?: SharedDebtInput | SharedDebtInput[];
+  notes?: string; sharedWith?: SharedDebtInput | SharedDebtInput[]; tags?: string[];
 }) {
   const purchase = await db.purchases.get(input.id);
   if (!purchase) throw new Error('Compra parcelada não encontrada.');
@@ -181,6 +183,7 @@ export async function updateCardPurchase(input: {
     firstDueMonth: input.firstDueMonth,
     installmentsCount: input.installmentsCount,
     notes: input.notes?.trim() || undefined,
+    tags: Array.from(new Set((input.tags ?? []).map((tag) => String(tag).trim().replace(/\s+/g, ' ').slice(0, 30)).filter(Boolean))).slice(0, 12),
     isFamilyDebt: purchase.isDebtorCredit
       ? sharedLinks.some((link) => normalizePerson(link.person).normalize('NFD').replace(/[\u0300-\u036f]/g, '') === 'familia')
       : purchase.isFamilyDebt,
