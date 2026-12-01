@@ -76,14 +76,15 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
     onNewRequestHandled();
   }, [openNewRequested, onNewRequestHandled]);
   useEffect(() => {
+    const searchAcrossMonths = Boolean(startDate || endDate);
     Promise.all([
-      db.transactions.where('month').equals(month).toArray(),
-      getInstallmentsForMonth(month),
+      searchAcrossMonths ? db.transactions.toArray() : db.transactions.where('month').equals(month).toArray(),
+      searchAcrossMonths ? db.installments.toArray() : getInstallmentsForMonth(month),
     ]).then(([rows, installments]) => {
       setItems(rows.filter((item) => isTransactionVisibleByDate(item.date, today())).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)));
       setMonthInstallments(installments);
     });
-  }, [month, revision]);
+  }, [month, revision, startDate, endDate]);
   useEffect(() => {
     if (!showHistory) return;
     let active = true;
