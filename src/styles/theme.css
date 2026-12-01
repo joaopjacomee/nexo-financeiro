@@ -38,7 +38,7 @@
   }
   .profile-card strong { color: #312b42; }
   .profile-card span { color: #777187; }
-  .profile-avatar { background: #f0eafb; color: #7dd3fc; }
+  .profile-avatar { background: #f0eafb; color: #7446c4; }
   .profile-shield { color: #8b5cf6; }
   .nav-item { color: #6b6579; }
   .nav-item svg { color: #777187; }
@@ -46,13 +46,13 @@
     color: #f8fbff;
     background: #f1ecf8;
   }
-  .nav-item:hover svg { color: #7dd3fc; }
+  .nav-item:hover svg { color: #7446c4; }
   .nav-item.active {
     color: #f8fbff;
     background: linear-gradient(90deg, rgba(116, 70, 196, .13), rgba(139, 92, 246, .08));
     box-shadow: inset 0 0 0 1px rgba(116, 70, 196, .14);
   }
-  .nav-item.active svg { color: #7dd3fc; }
+  .nav-item.active svg { color: #7446c4; }
   .nav-dot, .offline-pill span, .privacy-dot {
     background: #8b5cf6;
     box-shadow: 0 0 0 3px rgba(139, 92, 246, .09);
@@ -70,11 +70,11 @@
     backdrop-filter: blur(16px);
   }
   .breadcrumb { color: #777187; }
-  .breadcrumb span { color: #7dd3fc; }
+  .breadcrumb span { color: #7446c4; }
   .topbar h1, .page-heading h2, .month-summary-head h2, .welcome-row h2 { color: #302a40; }
   .welcome-row h2 span { color: #8b5cf6; }
   .page-heading p, .welcome-row p { color: #777187; }
-  .eyebrow { color: #7dd3fc; }
+  .eyebrow { color: #7446c4; }
   .app-footer {
     border-top-color: #e7e1ef;
     color: #827b90;
@@ -99,7 +99,7 @@
   }
   .stat-icon {
     background: #f0eafb;
-    color: #7dd3fc;
+    color: #7446c4;
   }
   .stat-icon.lavender, .settings-icon.purple, .settings-icon.lavender {
     background: #f0eafb;
@@ -138,10 +138,10 @@
     border: 1px solid #e2d9f0;
   }
   .btn-secondary:hover:not(:disabled) { background: #e9e2f3; }
-  .btn-ghost, .link-button { color: #7dd3fc; }
+  .btn-ghost, .link-button { color: #7446c4; }
   .btn-danger { color: #cf536e; background: #fff0f3; border: 1px solid #f2d7df; }
   .icon-button { color: #777187; }
-  .icon-button:hover { color: #7dd3fc; background: #f0eafb; }
+  .icon-button:hover { color: #7446c4; background: #f0eafb; }
   .danger-icon:hover { color: #cf536e; background: #fff0f3; }
   .form-field > span { color: #5d566f; }
   .form-field input, .form-field select, .form-field textarea,
@@ -149,7 +149,7 @@
   .month-create-controls input, .table-input, .month-selector {
     color: #302a40;
     background: #ffffff;
-    border-color: #40536a;
+    border-color: #e2d9f0;
     border-radius: var(--radius-md);
   }
   .form-field input::placeholder, .form-field textarea::placeholder,
@@ -165,9 +165,9 @@
     outline-offset: 2px;
     border-color: #8b5cf6;
   }
-  .month-selector { border-color: #40536a; }
+  .month-selector { border-color: #e2d9f0; }
   .month-selector button { color: #6f687e; }
-  .month-selector button:hover { color: #7dd3fc; background: #f0eafb; }
+  .month-selector button:hover { color: #7446c4; background: #f0eafb; }
 
   /* Tables and category lists */
   .table-scroll { border: 1px solid #e7e1ef; border-radius: var(--radius-md); }
@@ -175,7 +175,7 @@
   thead th {
     background: #f5f1fa;
     color: #6f687e;
-    border-bottom-color: #40536a;
+    border-bottom-color: #e2d9f0;
   }
   tbody td { color: #5d566f; border-bottom-color: #e8e3ef; }
   tbody strong { color: #393348; }
@@ -220,7 +220,7 @@
     gap: 4px;
     width: max-content;
     padding: 3px 7px;
-    color: #7dd3fc;
+    color: #7446c4;
     background: rgba(139, 92, 246, .09);
     border: 1px solid rgba(139, 92, 246, .20);
     border-radius: 999px;
@@ -251,7 +251,7 @@
   .advanced-filters summary {
     width: max-content;
     cursor: pointer;
-    color: #7dd3fc;
+    color: #7446c4;
     font-size: 12px;
     font-weight: 700;
     user-select: none;
@@ -277,7 +277,7 @@
     padding: 8px 10px;
     color: #302a40;
     background: #ffffff;
-    border: 1px solid #40536a;
+    border: 1px solid #e2d9f0;
     border-radius: 9px;
   }
   .audit-history-list { display: grid; gap: 9px; max-height: 55vh; overflow-y: auto; }
@@ -295,7 +295,7 @@
   .audit-history-item strong { color: #302a40; font-size: 13px; }
   .audit-history-item small { color: #777187; font-size: 11px; }
   .audit-history-details { display: grid; gap: 5px; margin-top: 3px; }
-  .audit-history-details summary { width: max-content; color: #7dd3fc; cursor: pointer; font-size: 11px; }
+  .audit-history-details summary { width: max-content; color: #7446c4; cursor: pointer; font-size: 11px; }
   .audit-history-details > small { color: #6f687e; line-height: 1.5; }
   .financial-alerts-panel { display: grid; gap: 12px; }
   .financial-alerts-heading, .financial-alerts-heading > div {
@@ -304,7 +304,7 @@
     gap: 8px;
   }
   .financial-alerts-heading { justify-content: space-between; }
-  .financial-alerts-heading > div { color: #7dd3fc; }
+  .financial-alerts-heading > div { color: #7446c4; }
   .financial-alerts-heading strong { color: #302a40; font-size: 13px; }
   .financial-alerts-heading > span { color: #777187; font-size: 11px; }
   .financial-alerts-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; }
@@ -333,7 +333,7 @@
   .insight-highlight > div, .insight-comparison > div, .insight-projection { display: grid; gap: 5px; }
   .insight-highlight strong { color: #302a40; font-size: 18px; }
   .insight-highlight small, .insight-comparison small, .insight-projection small { color: #777187; font-size: 11px; }
-  .insight-highlight small { font-size: 14px; color: #7dd3fc; }
+  .insight-highlight small { font-size: 14px; color: #7446c4; }
   .insight-category-dot { width: 13px; height: 13px; flex: 0 0 auto; border-radius: 50%; }
   .insight-comparison > strong { font-size: 17px; }
   .insight-comparison.negative > svg { color: #d95470; }
@@ -357,12 +357,12 @@
     background: #f3eff8;
     border-color: #e7e1ef;
   }
-  .info-note svg, .form-footnote svg { color: #7dd3fc; }
+  .info-note svg, .form-footnote svg { color: #7446c4; }
   .info-note code { color: #5b36a2; background: #f0eafb; }
-  .small-feedback { color: #7dd3fc; }
+  .small-feedback { color: #7446c4; }
   .empty-icon, .month-feature-icon, .reserve-icon, .notice-icon {
     background: #f0eafb;
-    color: #7dd3fc;
+    color: #7446c4;
   }
   .empty-state strong, .about-grid strong, .settings-grid h3 { color: #302a40; }
   .about-grid span, .settings-grid p, .settings-list { color: #777187; }
@@ -371,7 +371,7 @@
   .budget-progress small, .reserve-progress-text, .reserve-deadline { color: #827b90; }
 
   /* Accounts, cards, reserves and dashboards */
-  .bank-icon { background: #f0eafb; color: #7dd3fc; }
+  .bank-icon { background: #f0eafb; color: #7446c4; }
   .bank-account-card > strong, .account-name strong, .invoice-card-head strong,
   .reserve-card h3, .event-main strong { color: #312b42; }
   .bank-account-card > small, .bank-balance span, .bank-initial,
@@ -380,7 +380,7 @@
   .event-main span, .event-date small { color: #777187; }
   .bank-balance, .invoice-card { border-color: #e7e1ef; }
   .event-date { background: #f0eafb; }
-  .event-date strong { color: #7dd3fc; }
+  .event-date strong { color: #7446c4; }
   .event-marker.income { background: #8b5cf6; }
   .event-marker.expense { background: #d95470; }
   .event-marker.installment { background: #b7791f; }
@@ -401,7 +401,7 @@
   /* Dialogs and mobile surfaces */
   .modal {
     background: #ffffff;
-    border: 1px solid #40536a;
+    border: 1px solid #e2d9f0;
     box-shadow: var(--shadow-modal);
   }
   .modal-header {
@@ -413,7 +413,7 @@
   .modal-backdrop { background: rgba(5, 11, 19, .68); }
   .notice-banner {
     background: #ffffff;
-    border-color: #40536a;
+    border-color: #e2d9f0;
     box-shadow: 0 16px 44px rgba(0, 0, 0, .48);
   }
   .notice-banner strong { color: #312b42; }
@@ -428,7 +428,7 @@
   .recharts-default-tooltip {
     color: #302a40 !important;
     background: #ffffff !important;
-    border: 1px solid #40536a !important;
+    border: 1px solid #e2d9f0 !important;
     border-radius: 10px !important;
     box-shadow: 0 12px 30px rgba(0, 0, 0, .35) !important;
   }
