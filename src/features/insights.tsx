@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { Activity, ArrowUpRight, CalendarDays, ChartColumnIncreasing, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
 import { db } from '../lib/db';
 import { getCategorySpend, getMonthSummary } from '../lib/finance';
+import type { MonthSummary } from '../lib/finance';
 import { addMonths } from '../lib/month';
 import { daysInMonth, monthBR, money, today } from '../lib/format';
-import { FINANCIAL_START_MONTH, isExpenseInAccountingPeriod, isTransactionVisibleByDate } from '../lib/calculations';
-import type { Category, Debtor, MonthSummary } from '../types';
+import { FINANCIAL_START_MONTH, isExpenseInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorPurchaseFromMovements } from '../lib/calculations';
+import type { Category, Debtor } from '../types';
 import type { CommonProps } from '../app/types';
 import { MonthSelector, PageHeading, Panel, PanelHeader, StatCard } from '../components/ui';
 
@@ -59,6 +60,7 @@ export function InsightsPage({ month, setMonth, showValues, revision }: CommonPr
       for (const tx of transactions) {
         if (tx.type !== 'expense' || tx.status === 'cancelled' || !isTransactionVisibleByDate(tx.date, today()) || !isExpenseInAccountingPeriod(tx.date)) continue;
         const linked = transactionDebtors.get(tx.id) ?? [];
+        if (shouldHideDebtorPurchaseFromMovements(tx.amountCents, linked.length > 0)) continue;
         const amount = personalAmount(tx.amountCents, linked);
         if (amount <= 0) continue;
         const day = new Date(`${tx.date}T12:00:00`).getDay();
@@ -73,7 +75,9 @@ export function InsightsPage({ month, setMonth, showValues, revision }: CommonPr
       }
       for (const purchase of allPurchases) {
         if (purchase.purchaseDate.slice(0, 7) !== month || purchase.isFamilyDebt || purchase.purchaseDate > today()) continue;
-        const amount = personalAmount(purchase.totalCents, purchaseDebtors.get(purchase.id) ?? []);
+        const linked = purchaseDebtors.get(purchase.id) ?? [];
+        if (shouldHideDebtorPurchaseFromMovements(purchase.totalCents, linked.length > 0)) continue;
+        const amount = personalAmount(purchase.totalCents, linked);
         if (amount <= 0) continue;
         const day = new Date(`${purchase.purchaseDate}T12:00:00`).getDay();
         weekdayTotals[day].spentCents += amount;
