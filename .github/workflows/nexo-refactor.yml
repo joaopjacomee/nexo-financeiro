@@ -39,6 +39,7 @@ jobs:
       - name: Capture the real application at desktop and mobile widths
         run: node .visual-check.mjs
       - name: Upload rendered screenshots
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: nexo-responsive-validation
