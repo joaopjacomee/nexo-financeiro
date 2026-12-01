@@ -15,10 +15,9 @@ import {
 } from '../lib/operations';
 import { PRIVATE_SECTIONS_ACCESS_CODE } from "../app/privateSections";
 import type { CommonProps } from "../app/types";
-import { Button, Field, PageHeading, Panel, PanelHeader } from "../components/ui";
+import { Button, Field, MoneyInput, PageHeading, Panel, PanelHeader } from "../components/ui";
 import { downloadFile } from "../lib/download";
 import { db } from "../lib/db";
-import { MoneyInput } from "../components/ui";
 
 export function SettingsPage({ act, privateSectionsUnlocked, onUnlockPrivateSections }: CommonProps & { privateSectionsUnlocked: boolean; onUnlockPrivateSections: (enabled: boolean) => void }) {
   const [message, setMessage] = useState('');
