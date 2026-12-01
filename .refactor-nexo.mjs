@@ -333,8 +333,10 @@ write('README.md',[
 ].join('\n'));
 
 write('.visual-check.mjs',[
- "import { spawn } from 'node:child_process';","import { setTimeout as delay } from 'node:timers/promises';",
- "import { chromium } from 'playwright';","import fs from 'node:fs';",
+ "import { spawn } from 'node:child_process';",
+ "import { setTimeout as delay } from 'node:timers/promises';",
+ "import { chromium } from 'playwright';",
+ "import fs from 'node:fs';",
  "const server=spawn('npm',['run','preview','--','--host','127.0.0.1'],{stdio:'inherit'});",
  "const browser=await chromium.launch({headless:true});",
  "try{let ready=false;for(let i=0;i<40;i++){try{const r=await fetch('http://127.0.0.1:4173/nexo-financeiro/');if(r.ok){ready=true;break;}}catch{}await delay(500);}if(!ready)throw new Error('Vite preview não iniciou.');",
@@ -342,10 +344,11 @@ write('.visual-check.mjs',[
  "for(const v of [{width:1280,height:900,name:'desktop-1280'},{width:390,height:844,name:'mobile-390'}]){",
  "const context=await browser.newContext({viewport:{width:v.width,height:v.height},serviceWorkers:'block',deviceScaleFactor:1});const page=await context.newPage();",
  "await page.goto('http://127.0.0.1:4173/nexo-financeiro/',{waitUntil:'networkidle'});await page.waitForSelector('.app-shell');await page.waitForTimeout(700);",
- "const m=await page.evaluate(()=>{const overflow=[...document.querySelectorAll('body *')].map(el=>{const r=el.getBoundingClientRect();const s=getComputedStyle(el);return{tag:el.tagName,cls:typeof el.className==='string'?el.className:'',id:el.id,left:Math.round(r.left),right:Math.round(r.right),width:Math.round(r.width),scrollWidth:el.scrollWidth,overflowX:s.overflowX,text:(el.textContent||'').trim().slice(0,80)};}).filter(x=>x.width>0&&(x.left< -1||x.right>innerWidth+1)).sort((a,b)=>b.right-a.right).slice(0,30);return{viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth,appReady:Boolean(document.querySelector('.app-shell .page-content')),overflow};});console.log(JSON.stringify({name:v.name,...m}));",
+ "const m=await page.evaluate(()=>{const overflow=[...document.querySelectorAll('body *')].map(el=>{const r=el.getBoundingClientRect();const st=getComputedStyle(el);return{tag:el.tagName,cls:typeof el.className==='string'?el.className:'',id:el.id,left:Math.round(r.left),right:Math.round(r.right),width:Math.round(r.width),scrollWidth:el.scrollWidth,overflowX:st.overflowX,text:(el.textContent||'').trim().slice(0,80)};}).filter(x=>x.width>0&&(x.left< -1||x.right>innerWidth+1)).sort((a,b)=>b.right-a.right).slice(0,30);return{viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,bodyWidth:document.body.scrollWidth,appReady:Boolean(document.querySelector('.app-shell .page-content')),overflow};});console.log(JSON.stringify({name:v.name,...m}));",
  "await page.screenshot({path:'refactor-screenshots/'+v.name+'.png',fullPage:true});",
- "if(!m.appReady||m.documentWidth>m.viewport||m.bodyWidth>m.viewport)throw new Error('Estouro horizontal em '+v.name+': '+JSON.stringify(m.overflow));"
- "finally{await browser.close();server.kill('SIGTERM');}"
+ "if(!m.appReady||m.documentWidth>m.viewport||m.bodyWidth>m.viewport)throw new Error('Estouro horizontal em '+v.name+': '+JSON.stringify(m.overflow));",
+ "await context.close();}",
+ "}finally{await browser.close();server.kill('SIGTERM');}",
 ].join('\n'));
 
 const diagnostics=ts.getPreEmitDiagnostics(program).map(d=>({code:d.code,message:ts.flattenDiagnosticMessageText(d.messageText,'\n')}));
