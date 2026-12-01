@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Activity, ArrowDownLeft, ArrowUpRight, CalendarDays, ChartColumnIncreasing, Lightbulb, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
+import { Activity, ArrowUpRight, CalendarDays, ChartColumnIncreasing, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
 import { db } from '../lib/db';
 import { getCategorySpend, getMonthSummary } from '../lib/finance';
 import { addMonths } from '../lib/month';
 import { daysInMonth, monthBR, money, today } from '../lib/format';
 import { FINANCIAL_START_MONTH, isExpenseInAccountingPeriod, isTransactionVisibleByDate } from '../lib/calculations';
-import type { Category, Debtor, MonthSummary, Purchase, Transaction } from '../types';
+import type { Category, Debtor, MonthSummary } from '../types';
 import type { CommonProps } from '../app/types';
 import { MonthSelector, PageHeading, Panel, PanelHeader, StatCard } from '../components/ui';
 
@@ -26,7 +26,7 @@ function personalAmount(total: number, debtors: Debtor[]) {
   return Math.max(0, total - debtors.reduce((sum, item) => sum + item.originalCents, 0));
 }
 
-export function InsightsPage({ data, month, setMonth, showValues, revision }: CommonProps) {
+export function InsightsPage({ month, setMonth, showValues, revision }: CommonProps) {
   const [insights, setInsights] = useState<InsightState | null>(null);
   useEffect(() => {
     let active = true;
