@@ -5,7 +5,7 @@ import {
   CalendarRange, Check, ChevronLeft, ChevronRight, CreditCard, Download, Eye, EyeOff, FileBarChart,
   FileText, FolderOpen, Gauge, Goal, HandCoins, Landmark, Layers3, LayoutDashboard, Menu, Plus,
   Search, Settings, ShieldCheck, Smartphone, Target, TrendingDown, TrendingUp, Wallet, X, Upload, Pencil,
-  PiggyBank, Receipt, CircleHelp, Trash2, Undo2, Redo2, ShoppingBag, Repeat2, GitCompareArrows, Copy,
+  PiggyBank, Receipt, CircleHelp, Trash2, Undo2, Redo2, ShoppingBag, GitCompareArrows, Copy,
 } from 'lucide-react';
 import { db, initializeDatabase } from '../lib/db';
 import { dateBR, daysInMonth, firstUsageMonth, fromCents, makeId, money, monthBR, today, toCents } from '../lib/format';
@@ -15,7 +15,7 @@ import {
   deletePurchase, deleteReserve, deleteReserveMovement, deleteTransaction, deleteTransfer, deleteWishlistPurchase, encryptBackup, exportBackup, moveReserve, saveReserveClosing,
   payInvoice, processReserveYields, receiveDebtorPayment, restoreBackup, saveAccount, saveCard, saveReserve, saveTransaction, saveWishlistInitialBalance, importPurchasesFromJson, updateCardPurchase, updateDebtor, syncRecurringTransactions,
 } from '../lib/operations';
-import { FinancialCalendarPage, MonthComparisonPage, RecurringTransactionsPage } from '../features/extras';
+import { FinancialCalendarPage, MonthComparisonPage } from '../features/extras';
 import type {
   Account,
   Card,
@@ -224,7 +224,6 @@ export default function App() {
           {page === 'months' && <MonthsPage {...common}/>}
           {page === 'calendar' && <FinancialCalendarPage {...common}/>}
           {page === 'transactions' && <TransactionsPage {...common} privateSectionsUnlocked={privateSectionsUnlocked} openNewRequested={openNewTransaction} onNewRequestHandled={() => setOpenNewTransaction(false)}/>}
-          {page === 'recurring' && <RecurringTransactionsPage {...common}/>}
           {page === 'comparison' && <MonthComparisonPage {...common}/>}
           
           {page === 'categories' && <CategoriesPage {...common}/>}
