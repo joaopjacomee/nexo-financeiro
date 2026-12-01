@@ -62,7 +62,7 @@ export function PurchaseModal({ data, onClose, act, initialPurchase = null }: { 
     description: initialPurchase?.description ?? '', total: initialPurchase ? fromCents(initialPurchase.totalCents) : '', cardId: initialPurchase?.cardId ?? data.cards[0]?.id ?? '', categoryId: initialPurchase?.categoryId ?? '',
     expenseClass: (initialPurchase?.expenseClass ?? 'Essencial') as NonNullable<Transaction['expenseClass']>,
     purchaseDate: today(), firstDueMonth: suggestFirstInvoiceMonth(today(), initialCard),
-    installmentsCount: String(initialPurchase?.installmentsCount ?? 1), notes: initialPurchase?.notes ?? '',
+    installmentsCount: String(initialPurchase?.installmentsCount ?? 1), notes: initialPurchase?.notes ?? '', tags: initialPurchase?.tags?.join(', ') ?? '',
   });
   const [linkedDebts, setLinkedDebts] = useState<DebtLinkDraft[]>(initialPurchase
     ? data.debtors.filter((item) => item.sharedPurchaseId === initialPurchase.id).map((item) => ({ person: item.person, amount: fromCents(item.originalCents) }))
@@ -77,7 +77,7 @@ export function PurchaseModal({ data, onClose, act, initialPurchase = null }: { 
       : 'Compra e parcelas registradas.';
     return act(() => createCardPurchase({
       ...form, totalCents: toCents(form.total), installmentsCount: Number(form.installmentsCount),
-      categoryId: form.categoryId || undefined, sharedWith,
+      categoryId: form.categoryId || undefined, sharedWith, tags: form.tags.split(',').map((tag) => tag.trim()).filter(Boolean),
     }), success).then((ok) => { if (ok) onClose(); });
   };
   return <Modal title={initialPurchase ? 'Copiar compra no crédito' : 'Registrar compra no crédito'} onClose={onClose}>
@@ -91,6 +91,8 @@ export function PurchaseModal({ data, onClose, act, initialPurchase = null }: { 
       <Field label="Categoria"><select value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}><option value="">Sem categoria</option>{data.categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></Field>
       <Field label="Classificação"><select value={form.expenseClass} onChange={(e) => setForm({ ...form, expenseClass: e.target.value as NonNullable<Transaction['expenseClass']> })}><option value="Investimento">Investimento</option><option value="Essencial">Essencial</option><option value="Supérfluo">Supérfluo</option></select></Field>
       <DebtLinksEditor items={linkedDebts} onChange={setLinkedDebts} knownPeople={knownPeople} listId="nexo-purchase-debt-people"/>
+      <Field label="Etiquetas (separe por vírgula)" wide><input value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} placeholder="Ex.: viagem, faculdade, lazer"/></Field>
+      <Field label="Etiquetas (separe por vírgula)" wide><input value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} placeholder="Ex.: viagem, faculdade, lazer"/></Field>
       <Field label="Observações" wide><textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })}/></Field>
       <div className="form-footnote field-wide"><CreditCard size={15}/> A primeira fatura é sugerida pelo fechamento do cartão. Se a compra ocorreu após o fechamento, a primeira parcela vai para o mês seguinte; você ainda pode ajustar o mês manualmente.</div>
       <div className="form-actions"><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button onClick={submit} disabled={!data.cards.length}>{initialPurchase ? 'Salvar cópia' : 'Criar parcelamento'}</Button></div>
@@ -108,7 +110,7 @@ export function PurchaseEditModal({ purchase, data, act, onClose }: {
     categoryId: purchase.categoryId ?? '',
     expenseClass: (purchase.expenseClass ?? 'Essencial') as NonNullable<Transaction['expenseClass']>,
     purchaseDate: purchase.purchaseDate, firstDueMonth: purchase.firstDueMonth,
-    installmentsCount: String(purchase.installmentsCount), notes: purchase.notes ?? '',
+    installmentsCount: String(purchase.installmentsCount), notes: purchase.notes ?? '', tags: purchase.tags?.join(', ') ?? '',
   });
   const [linkedDebts, setLinkedDebts] = useState<DebtLinkDraft[]>(linkedDebtors.map((item) => ({
     id: item.id, person: item.person, amount: fromCents(item.originalCents),
@@ -131,7 +133,7 @@ export function PurchaseEditModal({ purchase, data, act, onClose }: {
         id: purchase.id, description: form.description, totalCents: toCents(form.total),
         cardId: form.cardId, categoryId: form.categoryId || undefined, expenseClass: form.expenseClass,
         purchaseDate: form.purchaseDate, firstDueMonth: form.firstDueMonth,
-        installmentsCount: Number(form.installmentsCount), notes: form.notes, sharedWith,
+        installmentsCount: Number(form.installmentsCount), notes: form.notes, sharedWith, tags: form.tags.split(',').map((tag) => tag.trim()).filter(Boolean),
       }), 'Parcelamento atualizado.');
       if (ok) onClose();
     } finally { setSaving(false); }
