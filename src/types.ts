@@ -29,11 +29,11 @@ export interface TransactionTemplate {
 export interface Transaction {
   id: ID; type: 'income' | 'expense'; description: string; amountCents: number; date: string; month: string;
   categoryId?: ID; expenseClass?: ExpenseClass; status: TxStatus; paymentMode: 'pix' | 'cash' | 'card-debit' | 'card-credit' | 'other' | 'reserve-plans';
-  accountId?: ID; reserveId?: ID; notes?: string; recurringId?: ID; recurringDate?: string; createdAt: string;
+  accountId?: ID; reserveId?: ID; notes?: string; tags?: string[]; recurringId?: ID; recurringDate?: string; createdAt: string;
 }
 export interface Purchase {
   id: ID; description: string; totalCents: number; cardId: ID; categoryId?: ID; expenseClass?: ExpenseClass; purchaseDate: string;
-  firstDueMonth: string; installmentsCount: number; createdAt: string; notes?: string;
+  firstDueMonth: string; installmentsCount: number; createdAt: string; notes?: string; tags?: string[];
   /** Purchases created from a debt entry are linked to that debtor record. */
   isDebtorCredit?: boolean;
   /** Family card purchases use the card limit but are excluded from personal expenses and patrimony. */
@@ -83,6 +83,8 @@ export interface InvestmentMovement {
 }
 export interface CdiRate { id: string; date: string; annualRate: number; source: string; }
 export interface CdiAccrual { id: string; investmentId: ID; date: string; rateDaily: number; amountCents: number; balanceAfterCents: number; }
+export interface AuditChange { table: string; entityId: string; before?: unknown; after?: unknown; }
+export interface AuditLog { id: ID; createdAt: string; summary: string; changes: AuditChange[]; }
 export interface Setting { key: string; value: unknown; }
 
-export type PageKey = 'dashboard' | 'months' | 'calendar' | 'transactions' | 'comparison' | 'categories' | 'accounts' | 'cards' | 'invoices' | 'installments' | 'debtors' | 'reserves' | 'reports' | 'forecast' | 'patrimony' | 'settings' | 'wishlist';
+export type PageKey = 'dashboard' | 'months' | 'calendar' | 'transactions' | 'comparison' | 'categories' | 'accounts' | 'cards' | 'invoices' | 'installments' | 'debtors' | 'reserves' | 'reports' | 'forecast' | 'patrimony' | 'settings' | 'wishlist' | 'insights';
