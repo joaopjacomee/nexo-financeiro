@@ -48,8 +48,12 @@ export async function saveTransaction(input: Omit<Transaction, 'id' | 'createdAt
   if (sharedLinks.length && transactionInput.paymentMode === 'card-credit') throw new Error('Registre compras no crédito pela opção de parcelamento.');
   validateSharedDebtInputs(sharedLinks, transactionInput.amountCents);
 
+  const tags = Array.from(new Set((transactionInput.tags ?? [])
+    .map((tag) => String(tag).trim().replace(/\s+/g, ' ').slice(0, 30))
+    .filter(Boolean))).slice(0, 12);
   const value: Transaction = {
     ...transactionInput,
+    tags,
     id: transactionInput.id ?? makeId(),
     month: transactionInput.date.slice(0, 7),
     createdAt: new Date().toISOString(),
