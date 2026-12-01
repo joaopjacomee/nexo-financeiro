@@ -4,7 +4,7 @@ import { CATEGORY_PALETTE } from './categoryColors';
 import type {
   Account, Card, Category, CdiAccrual, CdiRate, Debtor, DebtorPayment, Installment, Investment,
   InvestmentMovement, InvoicePayment, MonthRecord, MonthlyBudget, Purchase, Reserve, ReserveClosing, ReserveMovement,
-  Setting, Transaction, Transfer, WishlistPurchase, RecurringTransaction, TransactionTemplate,
+  Setting, Transaction, Transfer, WishlistPurchase, RecurringTransaction, TransactionTemplate, AuditLog,
 } from '../types';
 
 class NexoDatabase extends Dexie {
@@ -31,6 +31,7 @@ class NexoDatabase extends Dexie {
   wishlistPurchases!: Table<WishlistPurchase, string>;
   recurringTransactions!: Table<RecurringTransaction, string>;
   transactionTemplates!: Table<TransactionTemplate, string>;
+  auditLogs!: Table<AuditLog, string>;
 
   constructor() {
     super('NexoFinanceiro');
@@ -66,6 +67,9 @@ class NexoDatabase extends Dexie {
       transactions: 'id, type, date, month, categoryId, status, accountId, paymentMode, recurringId, [recurringId+recurringDate]',
       recurringTransactions: 'id, active, startDate, frequency',
       transactionTemplates: 'id, name, type',
+    });
+    this.version(5).stores({
+      auditLogs: 'id, createdAt',
     });
   }
 }
