@@ -228,7 +228,7 @@ for(const file of opDest){
  const current=read(file);
  const fixed=current.replaceAll("'../types'","'../../types'").replaceAll('"../types"','"../../types"');
  if(fixed!==current)write(file,fixed);
- if(read(file).split("\\n").some(line=>/from\\s+(['"])\\.\\.\\/types\\1/.test(line)))throw new Error("Import de types não normalizado em "+file);
+ if(read(file).split('\n').some(line=>line.includes("from '../types'")||line.includes('from "../types"')))throw new Error("Import de types não normalizado em "+file);
 }
 
 write('src/lib/operations/index.ts',opDest.map(f=>"export * from './"+path.posix.basename(f,'.ts')+"';").join('\n')+'\n');
