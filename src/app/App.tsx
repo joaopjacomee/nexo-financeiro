@@ -46,6 +46,7 @@ import { ForecastPage } from "../features/forecast";
 import { Dashboard, MonthsPage } from "../features/overview";
 import { PatrimonyPage } from "../features/patrimony";
 import { ReportsPage } from "../features/reports";
+import { InsightsPage } from "../features/insights";
 import { ReservesPage } from "../features/reserves";
 import { SettingsPage } from "../features/settings";
 import { TransactionsPage } from "../features/transactions";
@@ -236,6 +237,7 @@ export default function App() {
           {page === 'reserves' && <ReservesPage {...common}/>}
           {page === 'wishlist' && privateSectionsUnlocked && <WishlistPage {...common}/>}
           {page === 'reports' && <ReportsPage {...common}/>}
+          {page === 'insights' && <InsightsPage {...common}/>} 
           {page === 'forecast' && <ForecastPage {...common}/>}
           {page === 'patrimony' && <PatrimonyPage {...common}/>}
           {page === 'settings' && <SettingsPage {...common} privateSectionsUnlocked={privateSectionsUnlocked} onUnlockPrivateSections={updatePrivateSectionsAccess}/>}
