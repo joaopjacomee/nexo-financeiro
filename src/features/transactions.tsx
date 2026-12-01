@@ -3,7 +3,7 @@ import {
   Activity, ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, CalendarDays,
   CalendarRange, Check, ChevronLeft, ChevronRight, CreditCard, Download, Eye, EyeOff, FileBarChart,
   FileText, FolderOpen, Gauge, Goal, HandCoins, Landmark, Layers3, LayoutDashboard, Menu, Plus,
-  Search, Settings, ShieldCheck, Smartphone, Target, TrendingDown, TrendingUp, Wallet, X, Upload, Pencil, Users,
+  Search, Settings, ShieldCheck, Smartphone, Target, TrendingDown, TrendingUp, Wallet, X, Upload, Pencil, Users, History, Tag,
   PiggyBank, Receipt, CircleHelp, Trash2, Undo2, Redo2, ShoppingBag, Repeat2, GitCompareArrows, Copy,
 } from 'lucide-react';
 import { db, initializeDatabase } from '../lib/db';
@@ -21,6 +21,7 @@ import {
 } from '../lib/operations';
 import type {
   Account,
+  AuditLog,
   Card,
   Category,
   Debtor,
@@ -42,6 +43,7 @@ import type { DebtLinkDraft } from "../components/forms/DebtLinksEditor";
 import { Button, Field, Modal, MoneyInput, MonthSelector, MultiSelectFilter, PageHeading, Panel, TableEmpty, evaluateMoneyExpression } from "../components/ui";
 import { PurchaseEditModal, PurchaseModal } from "./cards";
 import { addMonths } from "../lib/month";
+import { restoreAuditLog } from "../app/history";
 
 export function TransactionsPage({ data, month, setMonth, showValues, revision, refresh, act, query, privateSectionsUnlocked, openNewRequested, onNewRequestHandled }: CommonProps & { privateSectionsUnlocked: boolean; openNewRequested: boolean; onNewRequestHandled: () => void }) {
   const [items, setItems] = useState<Transaction[]>([]);
@@ -52,6 +54,15 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
   const [statusFilters, setStatusFilters] = useState<string[]>([]);
   const [paymentFilters, setPaymentFilters] = useState<string[]>([]);
   const [search, setSearch] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [minimumAmount, setMinimumAmount] = useState('');
+  const [maximumAmount, setMaximumAmount] = useState('');
+  const [personFilter, setPersonFilter] = useState('');
+  const [accountFilter, setAccountFilter] = useState('');
+  const [tagFilter, setTagFilter] = useState('');
+  const [showHistory, setShowHistory] = useState(false);
+  const [historyRows, setHistoryRows] = useState<AuditLog[]>([]);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [copying, setCopying] = useState<Transaction | null>(null);
   const [copyingPurchase, setCopyingPurchase] = useState<Purchase | null>(null);
@@ -73,6 +84,26 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
       setMonthInstallments(installments);
     });
   }, [month, revision]);
+  useEffect(() => {
+    if (!showHistory) return;
+    let active = true;
+    db.auditLogs.orderBy('createdAt').reverse().limit(80).toArray()
+      .then((rows) => { if (active) setHistoryRows(rows); });
+    return () => { active = false; };
+  }, [showHistory, revision]);
+  const minimumCents = minimumAmount.trim() ? Math.round(Number(minimumAmount.replace(',', '.')) * 100) : undefined;
+  const maximumCents = maximumAmount.trim() ? Math.round(Number(maximumAmount.replace(',', '.')) * 100) : undefined;
+  const queryText = (search || query).toLowerCase();
+  const transactionMatchesAdvanced = (item: Transaction) => {
+    const linkedPeople = data.debtors.filter((debtor) => debtor.sharedExpenseId === item.id || debtor.linkedTransactionId === item.id);
+    const dateMatch = (!startDate || item.date >= startDate) && (!endDate || item.date <= endDate);
+    const amountMatch = (minimumCents === undefined || item.amountCents >= minimumCents) && (maximumCents === undefined || item.amountCents <= maximumCents);
+    const personMatch = !personFilter || linkedPeople.some((debtor) => debtor.person === personFilter);
+    const accountMatch = !accountFilter || (accountFilter.startsWith('account:') && item.accountId === accountFilter.slice(8));
+    const tagMatch = !tagFilter || (item.tags ?? []).includes(tagFilter);
+    const searchMatch = `${item.description} ${item.notes ?? ''} ${(item.tags ?? []).join(' ')} ${linkedPeople.map((person) => person.person).join(' ')}`.toLowerCase().includes(queryText);
+    return dateMatch && amountMatch && personMatch && accountMatch && tagMatch && searchMatch;
+  };
   const filtered = items.filter((item) => {
     const hasDebtorLink = item.type === 'expense' && data.debtors.some((debtor) => debtor.sharedExpenseId === item.id);
     const hiddenFromMovements = item.type === 'expense'
@@ -82,24 +113,29 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
       (!categoryFilters.length || categoryFilters.includes(item.categoryId ?? 'uncategorized')) &&
       (!statusFilters.length || item.type === 'income' || statusFilters.includes(item.expenseClass ?? 'Essencial')) &&
       (!paymentFilters.length || paymentFilters.includes(item.paymentMode)) &&
-      `${item.description} ${item.notes ?? ''}`.toLowerCase().includes((search || query).toLowerCase());
+      transactionMatchesAdvanced(item);
   }).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
   const filteredInstallments = monthInstallments.filter((item) => {
     const purchase = data.purchases.find((entry) => entry.id === item.purchaseId);
-    const text = `${purchase?.description ?? ''} ${purchase?.notes ?? ''}`.toLowerCase();
-    const hasDebtorLink = Boolean(purchase?.isDebtorCredit || data.debtors.some((debtor) => debtor.sharedPurchaseId === purchase?.id));
-    const debtorAmountsCents = purchase
-      ? data.debtors.filter((debtor) => debtor.sharedPurchaseId === purchase.id).map((debtor) => debtor.originalCents)
-      : [];
+    const linkedPeople = purchase ? data.debtors.filter((debtor) => debtor.sharedPurchaseId === purchase.id) : [];
+    const text = `${purchase?.description ?? ''} ${purchase?.notes ?? ''} ${(purchase?.tags ?? []).join(' ')} ${linkedPeople.map((person) => person.person).join(' ')}`.toLowerCase();
+    const hasDebtorLink = Boolean(purchase?.isDebtorCredit || linkedPeople.length);
+    const debtorAmountsCents = linkedPeople.map((debtor) => debtor.originalCents);
     const hiddenFromMovements = purchase
       ? shouldHideDebtorPurchaseFromMovements(purchase.totalCents, hasDebtorLink)
         || shouldHideDebtorInstallmentFromExpenses(item.amountCents, purchase.totalCents, debtorAmountsCents)
       : false;
+    const date = purchase?.purchaseDate ?? item.dueDate;
+    const dateMatch = (!startDate || date >= startDate) && (!endDate || date <= endDate);
+    const amountMatch = (minimumCents === undefined || item.amountCents >= minimumCents) && (maximumCents === undefined || item.amountCents <= maximumCents);
+    const personMatch = !personFilter || linkedPeople.some((debtor) => debtor.person === personFilter);
+    const accountMatch = !accountFilter || (accountFilter.startsWith('card:') && item.cardId === accountFilter.slice(5));
+    const tagMatch = !tagFilter || (purchase?.tags ?? []).includes(tagFilter);
     return !purchase?.isFamilyDebt && !hiddenFromMovements && (!typeFilters.length || typeFilters.includes('expense')) &&
       (!categoryFilters.length || categoryFilters.includes(purchase?.categoryId ?? 'uncategorized')) &&
       (!statusFilters.length || statusFilters.includes(purchase?.expenseClass ?? 'Essencial')) &&
       (!paymentFilters.length || paymentFilters.includes('card-credit')) &&
-      text.includes((search || query).toLowerCase());
+      dateMatch && amountMatch && personMatch && accountMatch && tagMatch && text.includes(queryText);
   });
   const movementRows = [
     ...filtered.map((item) => ({ kind: 'transaction' as const, item, date: item.date, createdAt: item.createdAt })),
@@ -134,27 +170,48 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
     const categoryId = String(payload.get('categoryId') || '') || undefined;
     const notes = String(payload.get('notes') || '');
     const expenseClass = String(payload.get('expenseClass') || 'Essencial') as Transaction['expenseClass'];
+    const tags = Array.from(new Set(String(payload.get('tags') ?? '').split(',').map((tag) => tag.trim().replace(/\s+/g, ' ').slice(0, 30)).filter(Boolean))).slice(0, 12);
     const sharedWith = JSON.parse(String(payload.get('sharedWith') || '[]')) as Array<{ id?: string; person: string; amountCents: number }>;
     if (editing?.paymentMode === 'card-credit') { await act(async () => { throw new Error('Para alterar uma compra parcelada, exclua o parcelamento atual e registre a compra novamente.'); }); return; }
     const ok = await act(() => paymentMode === 'card-credit'
-      ? createCardPurchase({ description: String(payload.get('description') ?? ''), totalCents: toCents(raw), cardId: String(payload.get('cardId') || ''), installmentsCount: Number(payload.get('installmentsCount') || 1), purchaseDate: String(payload.get('date')), firstDueMonth: String(payload.get('firstDueMonth') || addMonths(String(payload.get('date')).slice(0, 7), 1)), categoryId, expenseClass, notes, sharedWith })
-      : saveTransaction({ id: editing?.id, type, description: String(payload.get('description') ?? ''), amountCents: toCents(raw), date: String(payload.get('date')), categoryId, expenseClass: type === 'expense' ? expenseClass : undefined, status: type === 'income' ? 'received' : 'paid', paymentMode, accountId: String(payload.get('accountId') || '') || undefined, reserveId: paymentMode === 'reserve-plans' ? String(payload.get('reserveId') || '') || undefined : undefined, notes, recurringId: editing?.recurringId, recurringDate: editing?.recurringDate, sharedWith }),
+      ? createCardPurchase({ description: String(payload.get('description') ?? ''), totalCents: toCents(raw), cardId: String(payload.get('cardId') || ''), installmentsCount: Number(payload.get('installmentsCount') || 1), purchaseDate: String(payload.get('date')), firstDueMonth: String(payload.get('firstDueMonth') || addMonths(String(payload.get('date')).slice(0, 7), 1)), categoryId, expenseClass, notes, sharedWith, tags })
+      : saveTransaction({ id: editing?.id, type, description: String(payload.get('description') ?? ''), amountCents: toCents(raw), date: String(payload.get('date')), categoryId, expenseClass: type === 'expense' ? expenseClass : undefined, status: type === 'income' ? 'received' : 'paid', paymentMode, accountId: String(payload.get('accountId') || '') || undefined, reserveId: paymentMode === 'reserve-plans' ? String(payload.get('reserveId') || '') || undefined : undefined, notes, recurringId: editing?.recurringId, recurringDate: editing?.recurringDate, sharedWith, tags }),
       editing ? 'Movimentação atualizada.' : sharedWith.length ? 'Despesa registrada e ' + sharedWith.length + ' dívida(s) vinculada(s).' : paymentMode === 'card-credit' ? 'Compra e parcelas registradas.' : 'Movimentação registrada.');
     if (ok) { const savedMonth = String(payload.get('date') ?? '').slice(0, 7); if (/^\d{4}-\d{2}$/.test(savedMonth)) setMonth(savedMonth); setModal(false); setEditing(null); setCopying(null); }
   };
   const accountName = (id?: string) => data.accounts.find((acc) => acc.id === id)?.name ?? '—';
   return <>
-    <PageHeading eyebrow="LANÇAMENTOS" title="Entradas e saídas em um só lugar" description="Registre, pesquise e acompanhe suas movimentações financeiras." action={<div className="inline-actions"><MonthSelector month={month} setMonth={setMonth}/><Button onClick={() => { setEditing(null); setCopying(null); setCopyingPurchase(null); setModal(true); }}><Plus size={16}/> Nova movimentação</Button></div>}/>
+    <PageHeading eyebrow="LANÇAMENTOS" title="Entradas e saídas em um só lugar" description="Registre, pesquise e acompanhe suas movimentações financeiras." action={<div className="inline-actions"><MonthSelector month={month} setMonth={setMonth}/><Button variant="secondary" onClick={() => setShowHistory(true)}><History size={16}/> Histórico</Button><Button onClick={() => { setEditing(null); setCopying(null); setCopyingPurchase(null); setModal(true); }}><Plus size={16}/> Nova movimentação</Button></div>}/>
     {!isMonthInAccountingPeriod(month) && <div className="info-note"><CircleHelp size={17}/><span>Despesas anteriores a dezembro de 2026 são mantidas neste histórico para consulta, mas não entram nos saldos, relatórios ou previsões. O controle financeiro começa em dezembro de 2026; parcelas com vencimento a partir desse mês continuam valendo.</span></div>}
     <Panel><div className="filter-toolbar"><div className="search-box"><Search size={16}/><input placeholder="Buscar descrição..." value={search} onChange={(e) => setSearch(e.target.value)}/></div><div className="filter-selects">
       <MultiSelectFilter label="Tipo" allLabel="Todos os tipos" options={[{ value: 'income', label: 'Receitas' }, { value: 'expense', label: 'Despesas' }]} selected={typeFilters} onChange={setTypeFilters}/>
       <MultiSelectFilter label="Categoria" allLabel="Todas as categorias" options={[{ value: 'uncategorized', label: 'Sem categoria' }, ...data.categories.map((category) => ({ value: category.id, label: category.name }))]} selected={categoryFilters} onChange={setCategoryFilters}/>
       <MultiSelectFilter label="Pagamento" allLabel="Todos os pagamentos" options={[{ value: 'pix', label: 'Pix' }, { value: 'cash', label: 'Dinheiro' }, { value: 'card-debit', label: 'Cartão de débito' }, { value: 'card-credit', label: 'Cartão de crédito' }, ...(privateSectionsUnlocked ? [{ value: 'reserve-plans', label: 'Reserva de planos' }] : []), { value: 'other', label: 'Outro' }]} selected={paymentFilters} onChange={setPaymentFilters}/>
       <MultiSelectFilter label="Classificação" allLabel="Todas as classificações" options={[{ value: 'Investimento', label: 'Investimento' }, { value: 'Essencial', label: 'Essencial' }, { value: 'Supérfluo', label: 'Supérfluo' }]} selected={statusFilters} onChange={setStatusFilters}/>
-    </div></div><div className="table-scroll"><table><thead><tr><th>DESCRIÇÃO</th><th>CATEGORIA</th><th>CONTA / MEIO</th><th>DATA</th><th>CLASSIFICAÇÃO</th><th>VALOR</th><th>AÇÕES</th></tr></thead><tbody>{movementRows.map((row) => row.kind === 'transaction' ? (() => { const item = row.item; const sharedDebtors = data.debtors.filter((debtor) => debtor.sharedExpenseId === item.id); return <tr key={item.id}><td><div className="table-title"><span className={`tx-type-icon ${item.type}`}>{item.type === 'income' ? <ArrowDownLeft size={14}/> : <ArrowUpRight size={14}/>}</span><div><strong>{item.description}</strong>{item.notes && <small>{item.notes}</small>}{sharedDebtors.length > 0 && <div className="movement-split-info"><span className="split-badge"><Users size={12}/> Conta dividida</span><small>Com {sharedDebtors.map((debtor) => debtor.person).join(', ')}</small></div>}</div></div></td><td>{data.categories.find((cat) => cat.id === item.categoryId)?.name ?? '—'}</td><td>{accountName(item.accountId)} <small className="subline">{item.paymentMode === 'pix' ? 'Pix' : item.paymentMode === 'cash' ? 'Dinheiro' : item.paymentMode === 'card-debit' ? 'Cartão débito' : item.paymentMode === 'card-credit' ? 'Cartão de crédito' : item.paymentMode === 'reserve-plans' ? (privateSectionsUnlocked ? 'Reserva de planos' : 'Outro') : 'Outro'}</small></td><td>{dateBR(item.date)}</td><td>{item.type === 'income' ? <span className="status-pill status-received">Receita</span> : <span className="status-pill">{item.expenseClass ?? 'Essencial'}</span>}</td><td className={item.type === 'income' ? 'positive' : 'negative'}>{showValues ? money(item.amountCents) : '••••'}</td><td><div className="row-actions"><button className="icon-button mini" title={item.type === 'expense' ? 'Editar despesa' : 'Editar receita'} aria-label={item.type === 'expense' ? 'Editar despesa' : 'Editar receita'} onClick={() => { setEditing(item); setCopying(null); setModal(true); }}><Pencil size={14}/></button><button className="icon-button mini" title="Copiar movimentação" aria-label="Copiar movimentação" onClick={() => { setEditing(null); setCopying(item); setCopyingPurchase(null); setModal(true); }}><Copy size={14}/></button><button className="icon-button mini danger-icon" title="Excluir" onClick={() => { void act(() => deleteTransaction(item.id)); }}><Trash2 size={14}/></button></div></td></tr>; })() : (() => { const installment = row.item; const purchase = data.purchases.find((entry) => entry.id === installment.purchaseId); const card = data.cards.find((entry) => entry.id === installment.cardId); const sharedDebtors = purchase ? data.debtors.filter((debtor) => debtor.sharedPurchaseId === purchase.id) : []; return <tr key={`installment-${installment.id}`}><td><div className="table-title"><span className="tx-type-icon expense"><CreditCard size={14}/></span><div><strong>{purchase?.description ?? 'Compra parcelada'}</strong><small className="subline">Parcela {installment.number}/{installment.count}</small>{sharedDebtors.length > 0 && <div className="movement-split-info"><span className="split-badge"><Users size={12}/> Conta dividida</span><small>Com {sharedDebtors.map((debtor) => debtor.person).join(', ')}</small></div>}</div></div></td><td>{data.categories.find((cat) => cat.id === purchase?.categoryId)?.name ?? '—'}</td><td>{card?.name ?? 'Cartão'}<small className="subline">Cartão de crédito</small></td><td>{dateBR(purchase?.purchaseDate ?? installment.dueDate)}</td><td><span className="status-pill">{purchase?.expenseClass ?? 'Essencial'}</span></td><td className="negative">{showValues ? money(installment.amountCents) : '••••'}</td><td><div className="row-actions">{purchase && <><button className="icon-button mini" title="Editar parcelamento completo" aria-label="Editar parcelamento completo" onClick={() => setEditingPurchase(purchase)}><Pencil size={14}/></button><button className="icon-button mini" title="Copiar compra" aria-label="Copiar compra" onClick={() => { setCopyingPurchase(purchase); setCopying(null); setModal(false); }}><Copy size={14}/></button><button className="icon-button mini danger-icon" title="Excluir compra e todas as parcelas" aria-label="Excluir compra e todas as parcelas" onClick={() => { void act(() => deletePurchase(purchase.id), 'Compra e todas as parcelas excluídas.'); }}><Trash2 size={14}/></button></>}</div></td></tr>; })())}</tbody></table>{!movementRows.length && <TableEmpty text="Nenhuma movimentação encontrada para os filtros selecionados."/>}</div><div className="movement-totals" aria-live="polite"><div className="movement-total expense"><span>Total gasto</span><strong>{showValues ? money(movementTotals.expensesCents) : '••••'}</strong></div><div className="movement-total income"><span>Total que entrou</span><strong>{showValues ? money(movementTotals.incomeCents) : '••••'}</strong></div></div></Panel>
+    </div><details className="advanced-filters"><summary>Busca avançada</summary><div className="advanced-filter-grid">
+      <label>Data inicial<input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}/></label>
+      <label>Data final<input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)}/></label>
+      <label>Valor mínimo (R$)<input type="number" min="0" step="0.01" value={minimumAmount} onChange={(e) => setMinimumAmount(e.target.value)} placeholder="0,00"/></label>
+      <label>Valor máximo (R$)<input type="number" min="0" step="0.01" value={maximumAmount} onChange={(e) => setMaximumAmount(e.target.value)} placeholder="0,00"/></label>
+      <label>Pessoa<select value={personFilter} onChange={(e) => setPersonFilter(e.target.value)}><option value="">Todas as pessoas</option>{Array.from(new Set(data.debtors.map((debtor) => debtor.person.trim()).filter(Boolean))).sort((a,b) => a.localeCompare(b, 'pt-BR')).map((person) => <option key={person} value={person}>{person}</option>)}</select></label>
+      <label>Conta ou cartão<select value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)}><option value="">Todas as contas e cartões</option><optgroup label="Contas">{data.accounts.map((account) => <option key={account.id} value={`account:${account.id}`}>{account.name}</option>)}</optgroup><optgroup label="Cartões">{data.cards.map((card) => <option key={card.id} value={`card:${card.id}`}>{card.name}</option>)}</optgroup></select></label>
+      <label>Etiqueta<select value={tagFilter} onChange={(e) => setTagFilter(e.target.value)}><option value="">Todas as etiquetas</option>{Array.from(new Set([...data.transactions.flatMap((item) => item.tags ?? []), ...data.purchases.flatMap((item) => item.tags ?? [])])).sort((a,b) => a.localeCompare(b, 'pt-BR')).map((tag) => <option key={tag} value={tag}>{tag}</option>)}</select></label>
+      <button type="button" className="link-button" onClick={() => { setStartDate(''); setEndDate(''); setMinimumAmount(''); setMaximumAmount(''); setPersonFilter(''); setAccountFilter(''); setTagFilter(''); }}>Limpar filtros avançados</button>
+    </div></details></div><div className="table-scroll"><table><thead><tr><th>DESCRIÇÃO</th><th>CATEGORIA</th><th>CONTA / MEIO</th><th>DATA</th><th>CLASSIFICAÇÃO</th><th>VALOR</th><th>AÇÕES</th></tr></thead><tbody>{movementRows.map((row) => row.kind === 'transaction' ? (() => { const item = row.item; const sharedDebtors = data.debtors.filter((debtor) => debtor.sharedExpenseId === item.id); return <tr key={item.id}><td><div className="table-title"><span className={`tx-type-icon ${item.type}`}>{item.type === 'income' ? <ArrowDownLeft size={14}/> : <ArrowUpRight size={14}/>}</span><div><strong>{item.description}</strong>{item.notes && <small>{item.notes}</small>}{sharedDebtors.length > 0 && <div className="movement-split-info"><span className="split-badge"><Users size={12}/> Conta dividida</span><small>Com {sharedDebtors.map((debtor) => debtor.person).join(', ')}</small></div>}{(item.tags ?? []).length > 0 && <div className="movement-tags">{item.tags!.map((tag) => <span className="tag-chip" key={tag}><Tag size={10}/>{tag}</span>)}</div>}</div></div></td><td>{data.categories.find((cat) => cat.id === item.categoryId)?.name ?? '—'}</td><td>{accountName(item.accountId)} <small className="subline">{item.paymentMode === 'pix' ? 'Pix' : item.paymentMode === 'cash' ? 'Dinheiro' : item.paymentMode === 'card-debit' ? 'Cartão débito' : item.paymentMode === 'card-credit' ? 'Cartão de crédito' : item.paymentMode === 'reserve-plans' ? (privateSectionsUnlocked ? 'Reserva de planos' : 'Outro') : 'Outro'}</small></td><td>{dateBR(item.date)}</td><td>{item.type === 'income' ? <span className="status-pill status-received">Receita</span> : <span className="status-pill">{item.expenseClass ?? 'Essencial'}</span>}</td><td className={item.type === 'income' ? 'positive' : 'negative'}>{showValues ? money(item.amountCents) : '••••'}</td><td><div className="row-actions"><button className="icon-button mini" title={item.type === 'expense' ? 'Editar despesa' : 'Editar receita'} aria-label={item.type === 'expense' ? 'Editar despesa' : 'Editar receita'} onClick={() => { setEditing(item); setCopying(null); setModal(true); }}><Pencil size={14}/></button><button className="icon-button mini" title="Copiar movimentação" aria-label="Copiar movimentação" onClick={() => { setEditing(null); setCopying(item); setCopyingPurchase(null); setModal(true); }}><Copy size={14}/></button><button className="icon-button mini danger-icon" title="Excluir" onClick={() => { void act(() => deleteTransaction(item.id)); }}><Trash2 size={14}/></button></div></td></tr>; })() : (() => { const installment = row.item; const purchase = data.purchases.find((entry) => entry.id === installment.purchaseId); const card = data.cards.find((entry) => entry.id === installment.cardId); const sharedDebtors = purchase ? data.debtors.filter((debtor) => debtor.sharedPurchaseId === purchase.id) : []; return <tr key={`installment-${installment.id}`}><td><div className="table-title"><span className="tx-type-icon expense"><CreditCard size={14}/></span><div><strong>{purchase?.description ?? 'Compra parcelada'}</strong><small className="subline">Parcela {installment.number}/{installment.count}</small>{sharedDebtors.length > 0 && <div className="movement-split-info"><span className="split-badge"><Users size={12}/> Conta dividida</span><small>Com {sharedDebtors.map((debtor) => debtor.person).join(', ')}</small></div>}{(purchase?.tags ?? []).length > 0 && <div className="movement-tags">{purchase!.tags!.map((tag) => <span className="tag-chip" key={tag}><Tag size={10}/>{tag}</span>)}</div>}</div></div></td><td>{data.categories.find((cat) => cat.id === purchase?.categoryId)?.name ?? '—'}</td><td>{card?.name ?? 'Cartão'}<small className="subline">Cartão de crédito</small></td><td>{dateBR(purchase?.purchaseDate ?? installment.dueDate)}</td><td><span className="status-pill">{purchase?.expenseClass ?? 'Essencial'}</span></td><td className="negative">{showValues ? money(installment.amountCents) : '••••'}</td><td><div className="row-actions">{purchase && <><button className="icon-button mini" title="Editar parcelamento completo" aria-label="Editar parcelamento completo" onClick={() => setEditingPurchase(purchase)}><Pencil size={14}/></button><button className="icon-button mini" title="Copiar compra" aria-label="Copiar compra" onClick={() => { setCopyingPurchase(purchase); setCopying(null); setModal(false); }}><Copy size={14}/></button><button className="icon-button mini danger-icon" title="Excluir compra e todas as parcelas" aria-label="Excluir compra e todas as parcelas" onClick={() => { void act(() => deletePurchase(purchase.id), 'Compra e todas as parcelas excluídas.'); }}><Trash2 size={14}/></button></>}</div></td></tr>; })())}</tbody></table>{!movementRows.length && <TableEmpty text="Nenhuma movimentação encontrada para os filtros selecionados."/>}</div><div className="movement-totals" aria-live="polite"><div className="movement-total expense"><span>Total gasto</span><strong>{showValues ? money(movementTotals.expensesCents) : '••••'}</strong></div><div className="movement-total income"><span>Total que entrou</span><strong>{showValues ? money(movementTotals.incomeCents) : '••••'}</strong></div></div></Panel>
     {modal && <TransactionModal data={data} month={month} editing={editing} copyFrom={copying} privateSectionsUnlocked={privateSectionsUnlocked} onClose={() => { setModal(false); setEditing(null); setCopying(null); }} onSubmit={submit}/> }
     {copyingPurchase && <PurchaseModal data={data} initialPurchase={copyingPurchase} onClose={() => setCopyingPurchase(null)} act={act}/ >}
     {editingPurchase && <PurchaseEditModal purchase={editingPurchase} data={data} act={act} onClose={() => setEditingPurchase(null)}/> }
+    {showHistory && <Modal title="Histórico de alterações" onClose={() => setShowHistory(false)}>
+      <div className="audit-history-list">{historyRows.length ? historyRows.map((entry) => <div className="audit-history-item" key={entry.id}>
+        <div><strong>{entry.summary}</strong><small>{new Date(entry.createdAt).toLocaleString('pt-BR')} · Usuário local</small></div>
+        {entry.changes.some((change) => change.before !== undefined) && <Button variant="secondary" size="small" onClick={() => {
+          if (window.confirm('Restaurar a versão anterior deste registro? As alterações atuais relacionadas serão substituídas.')) {
+            void act(() => restoreAuditLog(entry.id), 'Versão anterior restaurada.').then((ok) => { if (ok) setShowHistory(false); });
+          }
+        }}>Restaurar versão</Button>}
+      </div>) : <TableEmpty text="Ainda não há alterações financeiras registradas."/>}</div>
+      <div className="form-footnote"><History size={15}/> O histórico é salvo neste navegador. Como o NEXO não possui contas individuais, o autor aparece como usuário local.</div>
+    </Modal>}
   </>;
 }
 
@@ -182,6 +239,7 @@ export function TransactionModal({ data, month, editing, copyFrom, privateSectio
   })));
   const [expenseClass, setExpenseClass] = useState<NonNullable<Transaction['expenseClass']>>(source?.expenseClass ?? 'Essencial');
   const [amount, setAmount] = useState(source ? fromCents(source.amountCents) : '');
+  const [tags, setTags] = useState(source?.tags?.join(', ') ?? '');
   const [purchaseDate, setPurchaseDate] = useState(initialDate);
   const [firstDueMonth, setFirstDueMonth] = useState(addMonths(initialDate.slice(0, 7), 1));
   const [saving, setSaving] = useState(false);
@@ -192,6 +250,7 @@ export function TransactionModal({ data, month, editing, copyFrom, privateSectio
     <Field label="Valor total da conta (R$)"><MoneyInput name="amount" required value={amount} onChange={setAmount}/><small className="subline">Use fórmulas como =35,90/5 ou 40*3. Aceita +, −, ×, ÷ e parênteses; o resultado é calculado ao sair do campo.</small></Field>
     <Field label={mode === 'card-credit' ? 'Data da compra' : 'Data'}><input name="date" type="date" required value={purchaseDate} onChange={(e) => { setPurchaseDate(e.target.value); setFirstDueMonth(addMonths(e.target.value.slice(0, 7), 1)); }}/></Field>
     <Field label="Categoria"><select name="categoryId" defaultValue={source?.categoryId ?? ''}><option value="">Sem categoria</option>{data.categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></Field>
+    <Field label="Etiquetas (separe por vírgula)" wide><input name="tags" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="Ex.: viagem, faculdade, lazer"/></Field>
     {type === 'expense' && <Field label="Classificação da despesa"><select name="expenseClass" value={expenseClass} onChange={(e) => setExpenseClass(e.target.value as NonNullable<Transaction['expenseClass']>)}><option value="Investimento">Investimento</option><option value="Essencial">Essencial</option><option value="Supérfluo">Supérfluo</option></select></Field>}
     <Field label="Forma de pagamento"><select name="paymentMode" value={mode} onChange={(e) => setMode(e.target.value as Transaction['paymentMode'])}>{paymentModeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></Field>
     <input type="hidden" name="sharedWith" value={type === 'expense' ? JSON.stringify(linkedDebts.filter((item) => item.person.trim() || item.amount.trim()).map((item) => ({ id: item.id, person: item.person, amountCents: toCents(item.amount) }))) : '[]'}/>
