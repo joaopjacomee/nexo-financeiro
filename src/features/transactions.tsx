@@ -156,11 +156,7 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
       const purchase = data.purchases.find((entry) => entry.id === item.purchaseId);
       return { kind: 'installment' as const, item, date: purchase?.purchaseDate ?? item.dueDate, createdAt: purchase?.createdAt ?? '' };
     }),
-  ].sort((a, b) => {
-    const aType = a.kind === 'transaction' ? a.item.type : 'expense';
-    const bType = b.kind === 'transaction' ? b.item.type : 'expense';
-    return b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt);
-  });
+  ].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
   const movementTotals = movementRows.reduce((totals, row) => {
     if (row.kind === 'installment') {
       totals.expensesCents += row.item.amountCents;
