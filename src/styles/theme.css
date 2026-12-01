@@ -294,6 +294,9 @@
   .audit-history-item > div { display: grid; gap: 4px; }
   .audit-history-item strong { color: #e5edf7; font-size: 13px; }
   .audit-history-item small { color: #94a3b8; font-size: 11px; }
+  .audit-history-details { display: grid; gap: 5px; margin-top: 3px; }
+  .audit-history-details summary { width: max-content; color: #7dd3fc; cursor: pointer; font-size: 11px; }
+  .audit-history-details > small { color: #aabbd0; line-height: 1.5; }
   .financial-alerts-panel { display: grid; gap: 12px; }
   .financial-alerts-heading, .financial-alerts-heading > div {
     display: flex;
