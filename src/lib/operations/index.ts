@@ -2,7 +2,6 @@ export * from './transactions';
 export * from './accounts';
 export * from './cards';
 export * from './imports';
-export * from './transfers';
 export * from './debtors';
 export * from './reserves';
 export * from './investments';
