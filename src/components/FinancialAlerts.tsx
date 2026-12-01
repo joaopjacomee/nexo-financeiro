@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Bell, CalendarClock, CheckCircle2, PiggyBank, Wallet } from 'lucide-react';
+import { AlertTriangle, Bell, CalendarClock, CheckCircle2, Wallet } from 'lucide-react';
 import { db } from '../lib/db';
 import { getCategorySpend, getPatrimony, getReserveBalances } from '../lib/finance';
 import { money, today } from '../lib/format';
