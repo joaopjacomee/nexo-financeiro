@@ -207,6 +207,28 @@
     background: #453821;
   }
   .status-cancelled { background: #492b3b; }
+  .movement-split-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 5px;
+  }
+  .split-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    width: max-content;
+    padding: 3px 7px;
+    color: #7dd3fc;
+    background: rgba(56, 189, 248, .12);
+    border: 1px solid rgba(56, 189, 248, .26);
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .movement-split-info > small { color: #94a3b8; font-size: 11px; }
   .info-note, .form-footnote, .inline-summary {
     color: #a9b8ca;
     background: #34445a;
