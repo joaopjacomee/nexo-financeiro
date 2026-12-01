@@ -45,6 +45,18 @@ import { PurchaseEditModal, PurchaseModal } from "./cards";
 import { addMonths } from "../lib/month";
 import { restoreAuditLog } from "../app/history";
 
+function auditRecordSummary(record: unknown) {
+  if (!record || typeof record !== 'object') return 'Registro inexistente';
+  const item = record as Record<string, unknown>;
+  const name = String(item.description ?? item.person ?? item.name ?? 'Registro');
+  const amount = typeof item.amountCents === 'number' ? money(item.amountCents)
+    : typeof item.totalCents === 'number' ? money(item.totalCents) : '';
+  const date = typeof item.date === 'string' ? dateBR(item.date)
+    : typeof item.purchaseDate === 'string' ? dateBR(item.purchaseDate)
+    : typeof item.originDate === 'string' ? dateBR(item.originDate) : '';
+  return [name, amount, date].filter(Boolean).join(' · ');
+}
+
 export function TransactionsPage({ data, month, setMonth, showValues, revision, refresh, act, query, privateSectionsUnlocked, openNewRequested, onNewRequestHandled }: CommonProps & { privateSectionsUnlocked: boolean; openNewRequested: boolean; onNewRequestHandled: () => void }) {
   const [items, setItems] = useState<Transaction[]>([]);
   const [monthInstallments, setMonthInstallments] = useState<Installment[]>([]);
@@ -204,7 +216,9 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
     {editingPurchase && <PurchaseEditModal purchase={editingPurchase} data={data} act={act} onClose={() => setEditingPurchase(null)}/> }
     {showHistory && <Modal title="Histórico de alterações" onClose={() => setShowHistory(false)}>
       <div className="audit-history-list">{historyRows.length ? historyRows.map((entry) => <div className="audit-history-item" key={entry.id}>
-        <div><strong>{entry.summary}</strong><small>{new Date(entry.createdAt).toLocaleString('pt-BR')} · Usuário local</small></div>
+        <div><strong>{entry.summary}</strong><small>{new Date(entry.createdAt).toLocaleString('pt-BR')} · Usuário local</small>
+          <details className="audit-history-details"><summary>Ver alterações</summary>{entry.changes.map((change, index) => <small key={`${change.table}-${change.entityId}-${index}`}>{change.table}: {auditRecordSummary(change.before)} → {auditRecordSummary(change.after)}</small>)}</details>
+        </div>
         {entry.changes.some((change) => change.before !== undefined) && <Button variant="secondary" size="small" onClick={() => {
           if (window.confirm('Restaurar a versão anterior deste registro? As alterações atuais relacionadas serão substituídas.')) {
             void act(() => restoreAuditLog(entry.id), 'Versão anterior restaurada.').then((ok) => { if (ok) setShowHistory(false); });
