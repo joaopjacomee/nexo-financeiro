@@ -1,0 +1,57 @@
+name: Temporary Nexo architecture refactor
+on:
+  push:
+    branches:
+      - refactor/nexo-architecture
+    paths:
+      - .refactor-nexo.mjs
+      - .github/workflows/nexo-refactor.yml
+permissions:
+  contents: write
+jobs:
+  refactor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: refactor/nexo-architecture
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install
+      - name: Baseline typecheck and regression tests
+        run: |
+          npm run typecheck
+          npm test
+      - name: Split modules with the TypeScript compiler API
+        run: node .refactor-nexo.mjs
+      - name: Typecheck, regression tests and production build
+        run: |
+          npm run typecheck
+          npm test
+          npm run build
+      - name: Install browser for responsive verification
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Capture the real application at desktop and mobile widths
+        run: node .visual-check.mjs
+      - name: Upload rendered screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexo-responsive-validation
+          path: refactor-screenshots/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Commit generated architecture
+        run: |
+          rm -f .refactor-nexo.mjs .visual-check.mjs package-lock.json
+          rm -f .github/workflows/nexo-refactor.yml
+          rm -rf refactor-screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Refactor Nexo into domain modules"
+          git push origin HEAD:refactor/nexo-architecture
