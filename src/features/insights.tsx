@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Activity, ArrowUpRight, CalendarDays, ChartColumnIncreasing, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
+import { Activity, ArrowUpRight, CalendarDays, BarChart3, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
 import { db } from '../lib/db';
 import { getCategorySpend, getMonthSummary } from '../lib/finance';
 import type { MonthSummary } from '../lib/finance';
