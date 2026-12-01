@@ -175,6 +175,49 @@ export function calculateUnpaidCardCommitmentCents(
     .reduce((sum, item) => sum + Math.max(0, item.amountCents - item.paidCents), 0);
 }
 
+/**
+ * Calculate the card commitment that belongs to the account owner.
+ * Debtor shares are excluded from patrimony, while card-limit metrics keep
+ * using the full installment amount because the card limit is still occupied.
+ */
+export function calculatePersonalCardCommitmentCents(
+  installments: Array<{ purchaseId: string; dueMonth: string; amountCents: number; paidCents: number }>,
+  purchases: Array<{ id: string; totalCents: number; isFamilyDebt?: boolean }>,
+  debtorAmountsByPurchaseId: ReadonlyMap<string, number>,
+): number {
+  const purchaseById = new Map(purchases.map((purchase) => [purchase.id, purchase]));
+  const outstandingByPurchaseId = new Map<string, number>();
+
+  for (const installment of installments) {
+    if (!isMonthInAccountingPeriod(installment.dueMonth)) continue;
+    const outstanding = Math.max(0, installment.amountCents - installment.paidCents);
+    if (outstanding === 0) continue;
+    outstandingByPurchaseId.set(
+      installment.purchaseId,
+      (outstandingByPurchaseId.get(installment.purchaseId) ?? 0) + outstanding,
+    );
+  }
+
+  let personalCommitmentCents = 0;
+  for (const [purchaseId, outstandingCents] of outstandingByPurchaseId) {
+    const purchase = purchaseById.get(purchaseId);
+    if (!purchase) {
+      personalCommitmentCents += outstandingCents;
+      continue;
+    }
+    if (purchase.isFamilyDebt || purchase.totalCents <= 0) continue;
+
+    const debtorCents = Math.min(
+      purchase.totalCents,
+      Math.max(0, debtorAmountsByPurchaseId.get(purchaseId) ?? 0),
+    );
+    const personalShareCents = purchase.totalCents - debtorCents;
+    personalCommitmentCents += Math.round(outstandingCents * personalShareCents / purchase.totalCents);
+  }
+
+  return personalCommitmentCents;
+}
+
 export function isExpenseInAccountingPeriod(date: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) && date.slice(0, 7) >= FINANCIAL_START_MONTH;
 }

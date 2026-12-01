@@ -1,6 +1,6 @@
 import type { Account, Card, Debtor, Installment, Reserve, Transaction } from '../types';
 import { db } from './db';
-import { calculateAvailableCardLimit, calculateFreeCashCents, calculateMonthlyFreeCents, calculateUnpaidCardCommitmentCents, FINANCIAL_START_MONTH, isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses } from './calculations';
+import { calculateAvailableCardLimit, calculateFreeCashCents, calculateMonthlyFreeCents, calculatePersonalCardCommitmentCents, calculateUnpaidCardCommitmentCents, FINANCIAL_START_MONTH, isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses } from './calculations';
 import { thisMonth, today } from './format';
 
 export interface AccountBalance { account: Account; balanceCents: number; }
@@ -111,18 +111,22 @@ export async function getDebtorMetrics() {
 }
 
 export async function getPatrimony() {
-  const [balances, cardMetrics, debtorMetrics, reserves, reserveMovements, transactions, purchases, installments] = await Promise.all([
-    getAccountBalances(), getCardMetrics(), getDebtorMetrics(), getReserveBalances(), db.reserveMovements.toArray(), db.transactions.toArray(),
-    db.purchases.toArray(), db.installments.toArray(),
+  const [balances, reserves, reserveMovements, transactions, purchases, installments, debtors] = await Promise.all([
+    getAccountBalances(), getReserveBalances(), db.reserveMovements.toArray(), db.transactions.toArray(),
+    db.purchases.toArray(), db.installments.toArray(), db.debtors.toArray(),
   ]);
   const reservePlanExpenses = transactions.filter((tx) => tx.paymentMode === 'reserve-plans' && tx.type === 'expense' && tx.status === 'paid' && isExpenseInAccountingPeriod(tx.date)).reduce((sum, tx) => sum + tx.amountCents, 0);
   const cash = balances.reduce((sum, item) => sum + item.balanceCents, 0) - reservePlanExpenses;
-  const receivable = debtorMetrics.reduce((sum, item) => sum + item.remainingCents, 0);
-  const familyPurchaseIds = new Set(purchases.filter((purchase) => purchase.isFamilyDebt).map((purchase) => purchase.id));
-  const familyCardCommitments = installments
-    .filter((item) => familyPurchaseIds.has(item.purchaseId) && isMonthInAccountingPeriod(item.dueMonth))
-    .reduce((sum, item) => sum + Math.max(0, item.amountCents - item.paidCents), 0);
-  const cardCommitments = Math.max(0, cardMetrics.reduce((sum, item) => sum + item.usedCents, 0) - familyCardCommitments);
+  const debtorAmountsByPurchaseId = new Map<string, number>();
+  for (const debtor of debtors) {
+    if (!debtor.sharedPurchaseId) continue;
+    debtorAmountsByPurchaseId.set(
+      debtor.sharedPurchaseId,
+      (debtorAmountsByPurchaseId.get(debtor.sharedPurchaseId) ?? 0) + debtor.originalCents,
+    );
+  }
+  // Patrimony counts only the owner's share; debtor shares still occupy the card limit.
+  const cardCommitments = calculatePersonalCardCommitmentCents(installments, purchases, debtorAmountsByPurchaseId);
   const reserved = reserves.reduce((sum, item) => sum + item.balanceCents, 0);
   // Initial caixinha amounts (before Dec/2026) are part of the opening balance,
   // not new deposits that should reduce free cash again.
@@ -131,7 +135,7 @@ export async function getPatrimony() {
     impactCents: item.date >= `${FINANCIAL_START_MONTH}-01` ? item.availableBalanceImpactCents ?? 0 : 0,
   })));
   // Caixinhas são uma parte do dinheiro já existente nas contas; entram no patrimônio uma única vez.
-  return { cash, receivable, cardCommitments, reserved, netWorth: cash - cardCommitments, freeCash };
+  return { cash, cardCommitments, reserved, netWorth: cash - cardCommitments, freeCash };
 }
 
 export async function getCategorySpend(month: string) {

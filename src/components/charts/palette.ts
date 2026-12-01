@@ -1,3 +1,3 @@
+import { CATEGORY_PALETTE } from '../../lib/categoryColors';
 
-
-export const COLORS = ['#6d28d9', '#8b5cf6', '#a78bfa', '#c4b5fd', '#ddd6fe', '#ede9fe', '#7c3aed', '#5b21b6'];
+export const COLORS = CATEGORY_PALETTE;

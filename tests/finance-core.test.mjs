@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   allocateInvoicePayment,
   calculateAvailableCardLimit,
+  calculatePersonalCardCommitmentCents,
   calculateUnpaidCardCommitmentCents,
   shouldHideDebtorPurchaseFromMovements,
   shouldHideDebtorInstallmentFromExpenses,
@@ -60,6 +61,30 @@ test('aporte reduz saldo livre sem transformar a reserva em despesa definitiva',
 test('pagamento libera limite somente pelo valor ainda comprometido', () => {
   assert.equal(calculateAvailableCardLimit(200000, 80000), 120000);
   assert.equal(calculateAvailableCardLimit(200000, 250000), 0);
+});
+
+test('patrimônio considera apenas a parte pessoal das compras no cartão', () => {
+  const total = calculatePersonalCardCommitmentCents(
+    [
+      { purchaseId: 'minha-compra', dueMonth: '2026-12', amountCents: 50000, paidCents: 5000 },
+      { purchaseId: 'compra-dividida', dueMonth: '2026-12', amountCents: 100000, paidCents: 0 },
+      { purchaseId: 'familia', dueMonth: '2026-12', amountCents: 60000, paidCents: 0 },
+      { purchaseId: 'historica', dueMonth: '2026-11', amountCents: 90000, paidCents: 0 },
+    ],
+    [
+      { id: 'minha-compra', totalCents: 50000 },
+      { id: 'compra-dividida', totalCents: 100000 },
+      { id: 'familia', totalCents: 60000, isFamilyDebt: true },
+      { id: 'historica', totalCents: 90000 },
+    ],
+    new Map([
+      ['compra-dividida', 25000],
+      ['familia', 60000],
+    ]),
+  );
+
+  // R$ 450,00 da compra pessoal + R$ 750,00 da parte pessoal da compra dividida.
+  assert.equal(total, 120000);
 });
 
 test('taxa diária é positiva e menor que a anual', () => {

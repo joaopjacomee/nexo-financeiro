@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import { firstUsageMonth } from './format';
+import { CATEGORY_PALETTE } from './categoryColors';
 import type {
   Account, Card, Category, CdiAccrual, CdiRate, Debtor, DebtorPayment, Installment, Investment,
   InvestmentMovement, InvoicePayment, MonthRecord, MonthlyBudget, Purchase, Reserve, ReserveClosing, ReserveMovement,
@@ -82,8 +83,22 @@ export async function initializeDatabase() {
   const count = await db.categories.count();
   if (count === 0) {
     await db.categories.bulkPut(defaultCategoryNames.map((name, index) => ({
-      id: `default-category-${index + 1}`, name, color: ['#7c3aed', '#a78bfa', '#c4b5fd'][index % 3], icon: 'circle', sortOrder: index,
+      id: `default-category-${index + 1}`, name, color: CATEGORY_PALETTE[index % CATEGORY_PALETTE.length], icon: 'circle', sortOrder: index,
     })));
+  }
+  // Recolor only built-in categories that still have one of the original repeated colors.
+  // Any custom color selected by the user is preserved.
+  if (!(await db.settings.get('categoryColorsInitialized'))) {
+    const legacyColors = new Set(['#7c3aed', '#a78bfa', '#c4b5fd']);
+    await db.transaction('rw', db.categories, db.settings, async () => {
+      for (let index = 0; index < defaultCategoryNames.length; index += 1) {
+        const category = await db.categories.get(`default-category-${index + 1}`);
+        if (category && legacyColors.has(category.color.toLowerCase())) {
+          await db.categories.update(category.id, { color: CATEGORY_PALETTE[index % CATEGORY_PALETTE.length] });
+        }
+      }
+      await db.settings.put({ key: 'categoryColorsInitialized', value: true });
+    });
   }
   // Remove the old built-in "Devedores" category without touching custom categories.
   const legacyDebtorCategory = await db.categories.get('default-category-5');
