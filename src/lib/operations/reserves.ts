@@ -1,0 +1,164 @@
+import { db, initializeDatabase } from '../db';
+import { daysInMonth, makeId, monthOffset, today } from '../format';
+import { allocateInvoicePayment, calculateDailyCdiRate, calculateDailyReserveRate, calculateReserveWithdrawalImpactCents, calculateUnpaidCardCommitmentCents, isBrazilBankBusinessDay, isMonthInAccountingPeriod, mergeBackupRecords, splitInstallmentCents, FINANCIAL_START_MONTH, isTransactionVisibleByDate } from '../calculations';
+import type { Account, Card, CdiRate, Debtor, Investment, Reserve, ReserveClosing, Transaction, RecurringTransaction, RecurringFrequency, TransactionTemplate } from '../../types';
+
+export async function saveReserve(input: Omit<Reserve, 'id' | 'createdAt'> & { id?: string }) {
+  if (!input.name.trim() || !Number.isSafeInteger(input.targetCents) || input.targetCents < 0) throw new Error('Informe nome e uma meta válida.');
+  const annualYieldPercent = input.annualYieldPercent ?? 14.33;
+  if (!Number.isFinite(annualYieldPercent) || annualYieldPercent < 0 || annualYieldPercent > 100) throw new Error('Informe um rendimento anual entre 0% e 100%.');
+  if (input.id) await processReserveYields();
+  const existing = input.id ? await db.reserves.get(input.id) : undefined;
+  if (input.id && !existing) throw new Error('Caixinha não encontrada.');
+  const value: Reserve = {
+    ...existing,
+    ...input,
+    id: input.id ?? makeId(),
+    createdAt: existing?.createdAt ?? new Date().toISOString(),
+    annualYieldPercent,
+    lastYieldDate: today(),
+  };
+  await db.reserves.put(value);
+}
+
+export function reserveMovementDelta(type: 'deposit' | 'withdrawal' | 'yield' | 'adjustment', amountCents: number) {
+  return type === 'withdrawal' ? -amountCents : amountCents;
+}
+
+export async function processReserveYields(referenceDate = today()) {
+  const reserves = await db.reserves.toArray();
+  let processed = 0;
+  await db.transaction('rw', db.reserves, db.reserveMovements, async () => {
+    for (const reserve of reserves) {
+      const lastDate = reserve.lastYieldDate ?? reserve.createdAt.slice(0, 10);
+      if (lastDate >= referenceDate) continue;
+      const moves = await db.reserveMovements.where('reserveId').equals(reserve.id).toArray();
+      let balance = moves
+        .filter((move) => move.date <= lastDate)
+        .reduce((sum, move) => sum + reserveMovementDelta(move.type, move.amountCents), 0);
+      const annualRate = reserve.annualYieldPercent ?? 14.33;
+      const dailyRate = annualRate > 0 ? calculateDailyReserveRate(annualRate) : 0;
+      let remainderCents = reserve.yieldRemainderCents ?? 0;
+      const cursor = new Date(`${lastDate}T00:00:00.000Z`);
+      while (true) {
+        cursor.setUTCDate(cursor.getUTCDate() + 1);
+        const date = cursor.toISOString().slice(0, 10);
+        if (date > referenceDate) break;
+        for (const move of moves) {
+          if (move.date === date) balance += reserveMovementDelta(move.type, move.amountCents);
+        }
+        if (isBrazilBankBusinessDay(date) && dailyRate > 0 && balance > 0) {
+          const exactYieldCents = (balance + remainderCents) * dailyRate;
+          const amountCents = Math.floor(exactYieldCents);
+          remainderCents = exactYieldCents - amountCents;
+          if (amountCents > 0) {
+            await db.reserveMovements.add({
+              id: makeId(),
+              reserveId: reserve.id,
+              type: 'yield',
+              amountCents,
+              date,
+              notes: 'Rendimento diário automático',
+            });
+            balance += amountCents;
+            processed += 1;
+          }
+        }
+      }
+      await db.reserves.update(reserve.id, { lastYieldDate: referenceDate, yieldRemainderCents: remainderCents });
+    }
+  });
+  return processed;
+}
+
+export async function saveReserveClosing(input: { reserveId: string; month: string; actualBalanceCents: number }): Promise<ReserveClosing> {
+  if (!/^\d{4}-\d{2}$/.test(input.month)) throw new Error('Selecione um mês válido.');
+  if (!Number.isSafeInteger(input.actualBalanceCents) || input.actualBalanceCents < 0) throw new Error('Informe um saldo real válido.');
+  if (input.month >= today().slice(0, 7)) throw new Error('O fechamento só pode ser feito depois que o mês terminar.');
+
+  await processReserveYields(today());
+  const reserve = await db.reserves.get(input.reserveId);
+  if (!reserve) throw new Error('Caixinha não encontrada.');
+
+  const closingDate = `${input.month}-${String(daysInMonth(input.month)).padStart(2, '0')}`;
+  const reserveClosings = await db.reserveClosings.where('reserveId').equals(input.reserveId).toArray();
+  const latestClosing = reserveClosings.sort((a, b) => b.month.localeCompare(a.month))[0];
+  if (latestClosing && input.month < latestClosing.month) {
+    throw new Error('Feche os meses em ordem. Para corrigir, ajuste primeiro o fechamento mais recente.');
+  }
+
+  const existing = reserveClosings.find((item) => item.month === input.month);
+  const movements = await db.reserveMovements.where('reserveId').equals(input.reserveId).toArray();
+  const estimatedBalanceCents = existing?.estimatedBalanceCents ?? movements
+    .filter((move) => move.date <= closingDate)
+    .reduce((sum, move) => sum + reserveMovementDelta(move.type, move.amountCents), 0);
+  const differenceCents = input.actualBalanceCents - estimatedBalanceCents;
+  const closingId = existing?.id ?? makeId();
+  const closing: ReserveClosing = {
+    id: closingId,
+    reserveId: input.reserveId,
+    month: input.month,
+    estimatedBalanceCents,
+    actualBalanceCents: input.actualBalanceCents,
+    differenceCents,
+    closedAt: new Date().toISOString(),
+  };
+
+  await db.transaction('rw', db.reserves, db.reserveMovements, db.reserveClosings, async () => {
+    if (existing) {
+      await db.reserveMovements.filter((move) => move.linkedClosingId === existing.id).delete();
+    }
+    // Future auto-yield entries were calculated from the old estimate. Rebuild them
+    // from the actual closing value, while preserving user deposits and withdrawals.
+    await db.reserveMovements.where('reserveId').equals(input.reserveId)
+      .filter((move) => move.type === 'yield' && move.date > closingDate)
+      .delete();
+    if (differenceCents !== 0) {
+      await db.reserveMovements.add({
+        id: makeId(),
+        reserveId: input.reserveId,
+        type: 'adjustment',
+        amountCents: differenceCents,
+        date: closingDate,
+        notes: `Ajuste do fechamento de ${input.month}`,
+        linkedClosingId: closingId,
+      });
+    }
+    await db.reserveClosings.put(closing);
+    await db.reserves.update(input.reserveId, { lastYieldDate: closingDate, yieldRemainderCents: 0 });
+  });
+
+  // Recalculate all days after the closing using the real balance as the base.
+  await processReserveYields(today());
+  return closing;
+}
+
+export async function moveReserve(input: { reserveId: string; type: 'deposit' | 'withdrawal'; amountCents: number; date: string; notes?: string }) {
+  const reserve = await db.reserves.get(input.reserveId);
+  if (!reserve) throw new Error('Caixinha não encontrada.');
+  const moves = await db.reserveMovements.where('reserveId').equals(input.reserveId).toArray();
+  const balance = moves.reduce((sum, item) => sum + reserveMovementDelta(item.type, item.amountCents), 0);
+  const countedBalance = moves.reduce((sum, item) => sum + (item.availableBalanceImpactCents ?? 0), 0);
+  if (!Number.isSafeInteger(input.amountCents) || input.amountCents <= 0) throw new Error('Informe um valor válido.');
+  if (input.type === 'withdrawal' && input.amountCents > balance) throw new Error('A retirada não pode superar o valor reservado.');
+  const availableBalanceImpactCents = input.type === 'deposit'
+    ? input.amountCents
+    : calculateReserveWithdrawalImpactCents(input.amountCents, countedBalance);
+  await db.reserveMovements.add({ id: makeId(), ...input, availableBalanceImpactCents });
+}
+
+export async function deleteReserve(reserveId: string) {
+  await db.transaction('rw', db.reserves, db.reserveMovements, db.reserveClosings, async () => {
+    await db.reserveMovements.where('reserveId').equals(reserveId).delete();
+    await db.reserveClosings.where('reserveId').equals(reserveId).delete();
+    await db.reserves.delete(reserveId);
+  });
+}
+
+export async function deleteReserveMovement(movementId: string) {
+  const movement = await db.reserveMovements.get(movementId);
+  if (movement?.type === 'adjustment') {
+    throw new Error('Esse ajuste está vinculado ao fechamento mensal. Corrija o valor pelo fechamento da caixinha.');
+  }
+  await db.reserveMovements.delete(movementId);
+}
