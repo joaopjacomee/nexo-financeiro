@@ -34,8 +34,10 @@ export function FinancialAlerts({ data, month, revision, showValues }: {
         const category = data.categories.find((item) => item.id === budget.categoryId);
         const spent = categorySpend.find((item) => item.category.id === budget.categoryId)?.spentCents ?? 0;
         const ratio = spent / budget.budgetCents;
-        if (ratio >= 1) {
+        if (ratio > 1) {
           found.push({ id: `budget-${budget.id}`, tone: 'danger', title: `Orçamento ultrapassado: ${category?.name ?? 'Categoria'}`, detail: `Gasto: ${money(spent)} de ${money(budget.budgetCents)}.` });
+        } else if (ratio >= 1) {
+          found.push({ id: `budget-${budget.id}`, tone: 'warning', title: `Limite do orçamento alcançado: ${category?.name ?? 'Categoria'}`, detail: `100% utilizado · ${money(budget.budgetCents)} gastos.` });
         } else if (ratio >= .8) {
           found.push({ id: `budget-${budget.id}`, tone: 'warning', title: `Atenção ao orçamento: ${category?.name ?? 'Categoria'}`, detail: `${Math.round(ratio * 100)}% utilizado · ${money(budget.budgetCents - spent)} restantes.` });
         }
