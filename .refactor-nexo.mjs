@@ -224,6 +224,12 @@ const opMap={
 const opDest=[...new Set(Object.values(opMap))];
 const opResult=buildModules('src/lib/operations.ts',opDest,opMap);
 assertAcyclic(opResult.graph,'lib/operations.ts');writeOutputs(opResult.outputs);
+for(const file of opDest){
+ const current=read(file);
+ const fixed=current.replace(/from\s+(['"])\.\.\/types\1/g,(match,quote)=>"from "+quote+"../../types"+quote);
+ if(fixed!==current)write(file,fixed);
+}
+
 write('src/lib/operations/index.ts',opDest.map(f=>"export * from './"+path.posix.basename(f,'.ts')+"';").join('\n')+'\n');
 const linked=read('src/lib/operations/linkedDeletes.ts');
 if(!linked.includes('deleteDebtor')||!linked.includes('deletePurchase'))throw new Error('Exclusões vinculadas não foram unificadas.');
