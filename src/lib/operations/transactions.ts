@@ -110,14 +110,24 @@ export async function saveTransaction(input: Omit<Transaction, 'id' | 'createdAt
   const existingReserveMovement = transactionInput.id
     ? await db.reserveMovements.filter((item) => item.linkedTransactionId === transactionInput.id).first()
     : undefined;
-  let plansReserve = undefined;
+  const selectedReserve = transactionInput.paymentMode === 'reserve-plans'
+    ? await db.reserves.get(transactionInput.reserveId ?? '')
+    : undefined;
+  let reserveWithdrawalImpactCents = 0;
   if (transactionInput.paymentMode === 'reserve-plans') {
-    plansReserve = await db.reserves.filter((item) => item.name.trim().toLocaleLowerCase('pt-BR') === 'planos' && !item.closed).first();
-    if (!plansReserve) throw new Error('Crie ou reabra a caixinha Planos antes de usar esta forma de pagamento.');
-    const reserveMoves = await db.reserveMovements.where('reserveId').equals(plansReserve.id).toArray();
+    if (!selectedReserve) throw new Error('Selecione uma reserva válida para a retirada.');
+    if (selectedReserve.closed) throw new Error('A reserva selecionada está concluída. Reabra-a antes de realizar uma retirada.');
+    const reserveMoves = await db.reserveMovements.where('reserveId').equals(selectedReserve.id).toArray();
     const balance = reserveMoves.reduce((sum, item) => sum + (item.type === 'withdrawal' ? -item.amountCents : item.amountCents), 0);
-    const restored = existingReserveMovement?.reserveId === plansReserve.id ? existingReserveMovement.amountCents : 0;
-    if (transactionInput.amountCents > balance + restored) throw new Error('O saldo da caixinha Planos é insuficiente.');
+    const restored = existingReserveMovement?.reserveId === selectedReserve.id && existingReserveMovement.type === 'withdrawal'
+      ? existingReserveMovement.amountCents
+      : 0;
+    if (transactionInput.amountCents > balance + restored) throw new Error('O saldo da reserva selecionada é insuficiente.');
+    const countedBalance = reserveMoves
+      .filter((item) => item.id !== existingReserveMovement?.id)
+      .reduce((sum, item) => sum + (item.availableBalanceImpactCents ?? 0), 0);
+    reserveWithdrawalImpactCents = -calculateReserveWithdrawalImpactCents(transactionInput.amountCents, countedBalance);
+    reserveWithdrawalImpactCents *= -1;
   }
 
   await db.transaction('rw', [db.transactions, db.months, db.debtors, db.debtorPayments, db.reserves, db.reserveMovements], async () => {
@@ -125,13 +135,13 @@ export async function saveTransaction(input: Omit<Transaction, 'id' | 'createdAt
     const transactionValue: Transaction = {
       ...value,
       accountId: transactionInput.paymentMode === 'reserve-plans' ? undefined : value.accountId,
-      reserveId: plansReserve?.id,
+      reserveId: selectedReserve?.id,
     };
     await db.transactions.put(transactionValue);
-    if (plansReserve) await db.reserveMovements.add({
-      id: makeId(), reserveId: plansReserve.id, type: 'withdrawal', amountCents: transactionInput.amountCents,
+    if (selectedReserve) await db.reserveMovements.add({
+      id: makeId(), reserveId: selectedReserve.id, type: 'withdrawal', amountCents: transactionInput.amountCents,
       date: transactionInput.date, notes: 'Despesa: ' + transactionInput.description.trim(), linkedTransactionId: transactionValue.id,
-      availableBalanceImpactCents: -transactionInput.amountCents,
+      availableBalanceImpactCents: reserveWithdrawalImpactCents,
     });
     await db.months.put({ id: value.month, month: value.month, createdAt: new Date().toISOString() });
     if (sharedDebtorRows.length) await db.debtors.bulkPut(sharedDebtorRows);
