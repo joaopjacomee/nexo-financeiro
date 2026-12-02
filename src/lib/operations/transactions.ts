@@ -43,7 +43,7 @@ export async function saveTransaction(input: Omit<Transaction, 'id' | 'createdAt
   if (!transactionInput.description.trim()) throw new Error('Informe uma descrição.');
   if (!Number.isSafeInteger(transactionInput.amountCents) || transactionInput.amountCents <= 0) throw new Error('Informe um valor válido maior que zero.');
   if (transactionInput.status !== 'cancelled' && !['other', 'reserve-plans'].includes(transactionInput.paymentMode) && !transactionInput.accountId) throw new Error('Selecione a conta utilizada.');
-  if (transactionInput.paymentMode === 'reserve-plans' && transactionInput.type !== 'expense') throw new Error('Reserva de planos só pode ser usada em despesas.');
+  if (transactionInput.paymentMode === 'reserve-plans' && transactionInput.type !== 'expense') throw new Error('Reserva só pode ser usada em despesas.');
   if (sharedLinks.length && transactionInput.type !== 'expense') throw new Error('Somente despesas podem ter valores vinculados a receber.');
   if (sharedLinks.length && transactionInput.paymentMode === 'card-credit') throw new Error('Registre compras no crédito pela opção de parcelamento.');
   validateSharedDebtInputs(sharedLinks, transactionInput.amountCents);
@@ -126,8 +126,7 @@ export async function saveTransaction(input: Omit<Transaction, 'id' | 'createdAt
     const countedBalance = reserveMoves
       .filter((item) => item.id !== existingReserveMovement?.id)
       .reduce((sum, item) => sum + (item.availableBalanceImpactCents ?? 0), 0);
-    reserveWithdrawalImpactCents = -calculateReserveWithdrawalImpactCents(transactionInput.amountCents, countedBalance);
-    reserveWithdrawalImpactCents *= -1;
+    reserveWithdrawalImpactCents = calculateReserveWithdrawalImpactCents(transactionInput.amountCents, countedBalance);
   }
 
   await db.transaction('rw', [db.transactions, db.months, db.debtors, db.debtorPayments, db.reserves, db.reserveMovements], async () => {
