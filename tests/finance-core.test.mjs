@@ -13,6 +13,7 @@ import {
   isBrazilBankBusinessDay,
   calculateFreeCashCents,
   calculateReserveWithdrawalImpactCents,
+  calculateReserveAccountImpactCents,
   calculateWishlistRemainingCents,
   calculateMonthlyFreeCents,
   calculateReserveRemaining,
@@ -126,6 +127,17 @@ test('retirada libera somente a parte formada por aportes novos', () => {
   assert.equal(calculateReserveWithdrawalImpactCents(7000, 3000), -3000);
   assert.equal(calculateReserveWithdrawalImpactCents(2000, 8000), -2000);
   assert.equal(calculateReserveWithdrawalImpactCents(2000, 0), 0);
+});
+
+test('saldo bancário desconta depósitos da origem e devolve retiradas à conta de destino', () => {
+  const impact = calculateReserveAccountImpactCents([
+    { type: 'deposit', amountCents: 10000, date: '2026-12-02', sourceAccountId: 'mercadopago' },
+    { type: 'deposit', amountCents: 5000, date: '2026-11-30', sourceAccountId: 'mercadopago' },
+    { type: 'withdrawal', amountCents: 3000, date: '2026-12-02', destinationAccountId: 'mercadopago' },
+    { type: 'withdrawal', amountCents: 4000, date: '2026-12-02', destinationAccountId: 'mercadopago', linkedTransactionId: 'expense-1' },
+    { type: 'deposit', amountCents: 7000, date: '2026-12-03', sourceAccountId: 'mercadopago' },
+  ], 'mercadopago', '2026-12-02');
+  assert.equal(impact, -7000);
 });
 
 test('lista de desejo desconta compras do valor inicial sem interferir no patrimônio', () => {
