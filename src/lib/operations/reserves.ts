@@ -133,7 +133,7 @@ export async function saveReserveClosing(input: { reserveId: string; month: stri
   return closing;
 }
 
-export async function moveReserve(input: { reserveId: string; type: 'deposit' | 'withdrawal'; amountCents: number; date: string; notes?: string }) {
+export async function moveReserve(input: { reserveId: string; type: 'deposit' | 'withdrawal'; amountCents: number; date: string; notes?: string; sourceAccountId?: string }) {
   const reserve = await db.reserves.get(input.reserveId);
   if (!reserve) throw new Error('Caixinha não encontrada.');
   const moves = await db.reserveMovements.where('reserveId').equals(input.reserveId).toArray();
@@ -141,10 +141,30 @@ export async function moveReserve(input: { reserveId: string; type: 'deposit' | 
   const countedBalance = moves.reduce((sum, item) => sum + (item.availableBalanceImpactCents ?? 0), 0);
   if (!Number.isSafeInteger(input.amountCents) || input.amountCents <= 0) throw new Error('Informe um valor válido.');
   if (input.type === 'withdrawal' && input.amountCents > balance) throw new Error('A retirada não pode superar o valor reservado.');
+
+  let sourceAccount: Account | undefined;
+  if (input.type === 'deposit') {
+    if (!input.sourceAccountId) throw new Error('Selecione a conta de origem do valor reservado.');
+    sourceAccount = await db.accounts.get(input.sourceAccountId);
+    if (!sourceAccount) throw new Error('A conta de origem selecionada não foi encontrada.');
+  }
+
   const availableBalanceImpactCents = input.type === 'deposit'
     ? input.amountCents
     : calculateReserveWithdrawalImpactCents(input.amountCents, countedBalance);
-  await db.reserveMovements.add({ id: makeId(), ...input, availableBalanceImpactCents });
+  const sourceName = sourceAccount
+    ? [sourceAccount.institution.trim(), sourceAccount.name.trim() !== sourceAccount.institution.trim() ? sourceAccount.name.trim() : ''].filter(Boolean).join(' · ') || sourceAccount.name
+    : undefined;
+  await db.reserveMovements.add({
+    id: makeId(),
+    reserveId: input.reserveId,
+    type: input.type,
+    amountCents: input.amountCents,
+    date: input.date,
+    notes: input.notes,
+    ...(sourceAccount ? { sourceAccountId: sourceAccount.id, sourceName } : {}),
+    availableBalanceImpactCents,
+  });
 }
 
 export async function deleteReserve(reserveId: string) {
