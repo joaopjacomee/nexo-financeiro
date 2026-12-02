@@ -15,7 +15,7 @@ import {
 import {
   clearTestData, createCardPurchase, createDebtor, createTransfer, createWishlistPurchase, decryptBackup,
   deleteAccount, deleteCard, deleteCategory, deleteDebtor, deleteDebtorPayment, deleteInvoicePayment,
-  deletePurchase, deleteReserve, deleteReserveMovement, deleteTransaction, deleteTransfer, deleteWishlistPurchase, encryptBackup, exportBackup, moveReserve, saveReserveClosing,
+  deletePurchase, deleteReserve, deleteReserveMovement, deleteTransaction, deleteTransfer, deleteWishlistPurchase, editReserveMovement, encryptBackup, exportBackup, moveReserve, saveReserveClosing,
   payInvoice, processReserveYields, receiveDebtorPayment, restoreBackup, saveAccount, saveCard, saveReserve, saveTransaction, saveWishlistInitialBalance, importPurchasesFromJson, updateCardPurchase, updateDebtor, syncRecurringTransactions,
 } from '../lib/operations';
 import type {
@@ -42,7 +42,7 @@ export function ReservesPage({ data, showValues, revision, act }: CommonProps) {
   const [balances, setBalances] = useState<Awaited<ReturnType<typeof getReserveBalances>>>([]);
   const [movements, setMovements] = useState<ReserveMovement[]>([]);
   const [closings, setClosings] = useState<ReserveClosing[]>([]);
-  const [modal, setModal] = useState<'new' | { id: string; type: 'deposit' | 'withdrawal' | 'edit' | 'closing' } | null>(null);
+  const [modal, setModal] = useState<'new' | { id: string; type: 'deposit' | 'withdrawal' | 'edit' | 'closing' | 'movement-edit' } | null>(null);
   useEffect(() => {
     Promise.all([
       getReserveBalances(),
@@ -73,11 +73,12 @@ export function ReservesPage({ data, showValues, revision, act }: CommonProps) {
       {!balances.length && <Panel><EmptyState icon={PiggyBank} title="Crie sua primeira caixinha" text="Defina um objetivo, uma taxa anual e acompanhe o saldo crescer." action={<Button onClick={() => setModal('new')}><Plus size={16}/> Nova caixinha</Button>}/></Panel>}
     </div>
     <Panel><PanelHeader title="Fechamentos mensais" subtitle="Compare a estimativa do NEXO com o saldo real informado. O ajuste fica registrado e passa a compor o saldo da caixinha."/><div className="table-scroll"><table><thead><tr><th>CAIXINHA</th><th>MÊS</th><th>ESTIMATIVA</th><th>VALOR REAL</th><th>DIFERENÇA</th></tr></thead><tbody>{closings.map((closing) => <tr key={closing.id}><td>{data.reserves.find((reserve) => reserve.id === closing.reserveId)?.name ?? '—'}</td><td>{monthBR(closing.month)}</td><td>{showValues ? money(closing.estimatedBalanceCents) : '••••'}</td><td><strong>{showValues ? money(closing.actualBalanceCents) : '••••'}</strong></td><td className={closing.differenceCents < 0 ? 'negative' : 'positive'}>{showValues ? money(closing.differenceCents) : '••••'}</td></tr>)}</tbody></table>{!closings.length && <TableEmpty text="Nenhum fechamento mensal registrado."/>}</div></Panel>
-    <Panel><PanelHeader title="Movimentações das caixinhas" subtitle="Depósitos, retiradas, rendimentos diários e ajustes de fechamento."/><div className="table-scroll"><table><thead><tr><th>CAIXINHA</th><th>TIPO</th><th>DATA</th><th>ORIGEM / DESTINO</th><th>OBSERVAÇÕES</th><th>VALOR</th><th></th></tr></thead><tbody>{movements.map((move) => <tr key={move.id}><td>{data.reserves.find((reserve) => reserve.id === move.reserveId)?.name ?? '—'}</td><td>{move.type === 'deposit' ? 'Depósito' : move.type === 'withdrawal' ? 'Retirada' : move.type === 'adjustment' ? 'Ajuste de fechamento' : 'Rendimento'}</td><td>{dateBR(move.date)}</td><td>{move.sourceName ?? move.destinationName ?? '—'}</td><td>{move.notes ?? '—'}</td><td className={move.type === 'withdrawal' || (move.type === 'adjustment' && move.amountCents < 0) ? 'negative' : 'positive'}>{showValues ? money(move.amountCents) : '••••'}</td><td>{move.type !== 'adjustment' && <button className="icon-button mini danger-icon" title="Excluir movimentação" onClick={() => { void act(() => deleteReserveMovement(move.id), 'Movimentação excluída.'); }}><Trash2 size={14}/></button>}</td></tr>)}</tbody></table>{!movements.length && <TableEmpty text="Nenhuma movimentação de caixinha registrada."/>}</div></Panel>
+    <Panel><PanelHeader title="Movimentações das caixinhas" subtitle="Depósitos, retiradas, rendimentos diários e ajustes de fechamento."/><div className="table-scroll"><table><thead><tr><th>CAIXINHA</th><th>TIPO</th><th>DATA</th><th>ORIGEM / DESTINO</th><th>OBSERVAÇÕES</th><th>VALOR</th><th></th></tr></thead><tbody>{movements.map((move) => <tr key={move.id}><td>{data.reserves.find((reserve) => reserve.id === move.reserveId)?.name ?? '—'}</td><td>{move.type === 'deposit' ? 'Depósito' : move.type === 'withdrawal' ? 'Retirada' : move.type === 'adjustment' ? 'Ajuste de fechamento' : 'Rendimento'}</td><td>{dateBR(move.date)}</td><td>{move.sourceName ?? move.destinationName ?? '—'}</td><td>{move.notes ?? '—'}</td><td className={move.type === 'withdrawal' || (move.type === 'adjustment' && move.amountCents < 0) ? 'negative' : 'positive'}>{showValues ? money(move.amountCents) : '••••'}</td><td><div className="inline-actions">{(move.type === 'deposit' || (move.type === 'withdrawal' && !move.linkedTransactionId)) && <button className="icon-button mini" title={move.type === 'deposit' ? 'Editar aporte' : 'Editar retirada'} onClick={() => setModal({ id: move.id, type: 'movement-edit' })}><Pencil size={14}/></button>}{move.type !== 'adjustment' && <button className="icon-button mini danger-icon" title="Excluir movimentação" onClick={() => { void act(() => deleteReserveMovement(move.id), 'Movimentação excluída.'); }}><Trash2 size={14}/></button>}</div></td></tr>)}</tbody></table>{!movements.length && <TableEmpty text="Nenhuma movimentação de caixinha registrada."/>}</div></Panel>
     <div className="info-note"><Activity size={17}/><span>O NEXO calcula rendimento composto somente em dias úteis do calendário bancário nacional, considerando fins de semana e feriados bancários. Ao fechar um mês, informe o saldo real: ele será salvo como saldo de referência, a diferença ficará registrada e os rendimentos posteriores serão recalculados a partir dele. Feriados estaduais e municipais podem variar e não estão incluídos.</span></div>
     {modal === 'new' && <ReserveModal editing={null} onClose={() => setModal(null)} act={act}/>}
     {modal && typeof modal === 'object' && modal.type === 'edit' && <ReserveModal editing={balances.find((item) => item.reserve.id === modal.id)?.reserve ?? null} onClose={() => setModal(null)} act={act}/>}
     {modal && typeof modal === 'object' && (modal.type === 'deposit' || modal.type === 'withdrawal') && <ReserveMovementModal reserveId={modal.id} type={modal.type} data={data} onClose={() => setModal(null)} act={act}/>}
+    {modal && typeof modal === 'object' && modal.type === 'movement-edit' && (() => { const movement = movements.find((item) => item.id === modal.id); return movement && (movement.type === 'deposit' || (movement.type === 'withdrawal' && !movement.linkedTransactionId)) ? <ReserveMovementModal reserveId={movement.reserveId} type={movement.type} movement={movement} data={data} onClose={() => setModal(null)} act={act}/> : null; })()}
     {modal && typeof modal === 'object' && modal.type === 'closing' && <ReserveClosingModal reserveId={modal.id} reserveName={balances.find((item) => item.reserve.id === modal.id)?.reserve.name ?? 'Caixinha'} movements={movements} closings={closings} onClose={() => setModal(null)} act={act}/>}
   </>;
 }
@@ -142,13 +143,29 @@ export function ReserveClosingModal({ reserveId, reserveName, movements, closing
   </div></Modal>;
 }
 
-export function ReserveMovementModal({ reserveId, type, data, onClose, act }: { reserveId: string; type: 'deposit' | 'withdrawal'; data: Snapshot; onClose: () => void; act: CommonProps['act'] }) {
-  const [form, setForm] = useState({ amount: '', date: today(), notes: '', sourceAccountId: '', destinationAccountId: '' });
-  const submit = () => act(() => moveReserve({
-    reserveId, type, amountCents: toCents(form.amount), date: form.date, notes: form.notes,
-    sourceAccountId: type === 'deposit' ? form.sourceAccountId : undefined,
-    destinationAccountId: type === 'withdrawal' ? form.destinationAccountId : undefined,
-  }), type === 'deposit' ? 'Aporte adicionado.' : 'Retirada registrada.').then((ok) => { if (ok) onClose(); });
+export function ReserveMovementModal({ reserveId, type, movement, data, onClose, act }: { reserveId: string; type: 'deposit' | 'withdrawal'; movement?: ReserveMovement; data: Snapshot; onClose: () => void; act: CommonProps['act'] }) {
+  const [form, setForm] = useState({
+    amount: movement ? fromCents(movement.amountCents) : '',
+    date: movement?.date ?? today(),
+    notes: movement?.notes ?? '',
+    sourceAccountId: movement?.sourceAccountId ?? '',
+    destinationAccountId: movement?.destinationAccountId ?? '',
+  });
+  const isEditing = Boolean(movement);
+  const submit = () => act(
+    () => isEditing && movement
+      ? editReserveMovement({
+          movementId: movement.id, amountCents: toCents(form.amount), date: form.date, notes: form.notes,
+          sourceAccountId: type === 'deposit' ? form.sourceAccountId : undefined,
+          destinationAccountId: type === 'withdrawal' ? form.destinationAccountId : undefined,
+        })
+      : moveReserve({
+          reserveId, type, amountCents: toCents(form.amount), date: form.date, notes: form.notes,
+          sourceAccountId: type === 'deposit' ? form.sourceAccountId : undefined,
+          destinationAccountId: type === 'withdrawal' ? form.destinationAccountId : undefined,
+        }),
+    isEditing ? 'Movimentação da caixinha atualizada.' : type === 'deposit' ? 'Aporte adicionado.' : 'Retirada registrada.',
+  ).then((ok) => { if (ok) onClose(); });
   const reserve = data.reserves.find((item) => item.id === reserveId);
   const sourceOptions = data.accounts.map((account) => ({
     id: account.id,
@@ -156,14 +173,17 @@ export function ReserveMovementModal({ reserveId, type, data, onClose, act }: { 
   }));
   const sourceIsRequired = type === 'deposit';
   const destinationIsRequired = type === 'withdrawal';
-  return <Modal title={type === 'deposit' ? `Adicionar à ${reserve?.name ?? 'caixinha'}` : `Retirar da ${reserve?.name ?? 'caixinha'}`} onClose={onClose}><div className="form-grid">
+  const title = isEditing
+    ? `Editar ${type === 'deposit' ? 'aporte' : 'retirada'} · ${reserve?.name ?? 'caixinha'}`
+    : type === 'deposit' ? `Adicionar à ${reserve?.name ?? 'caixinha'}` : `Retirar da ${reserve?.name ?? 'caixinha'}`;
+  return <Modal title={title} onClose={onClose}><div className="form-grid">
     <Field label="Valor (R$)"><MoneyInput value={form.amount} onChange={(amount) => setForm({ ...form, amount })}/></Field>
     <Field label="Data"><input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })}/></Field>
     {sourceIsRequired && <Field label="Conta de origem"><select required value={form.sourceAccountId} onChange={(e) => setForm({ ...form, sourceAccountId: e.target.value })}><option value="">Selecione de onde veio o dinheiro</option>{sourceOptions.map((account) => <option key={account.id} value={account.id}>{account.label}</option>)}</select></Field>}
     {destinationIsRequired && <Field label="Conta de destino"><select required value={form.destinationAccountId} onChange={(e) => setForm({ ...form, destinationAccountId: e.target.value })}><option value="">Selecione para onde vai o dinheiro</option>{sourceOptions.map((account) => <option key={account.id} value={account.id}>{account.label}</option>)}</select></Field>}
     <Field label="Observações" wide><input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })}/></Field>
-    <div className="form-footnote"><PiggyBank size={15}/> {sourceIsRequired ? 'O valor será descontado do saldo da conta de origem em Contas Bancárias, sem criar uma despesa.' : 'O valor será acrescentado ao saldo da conta de destino em Contas Bancárias, sem criar uma receita.'}</div>
+    <div className="form-footnote"><PiggyBank size={15}/> {sourceIsRequired ? 'O valor será refletido no saldo da conta de origem em Contas Bancárias.' : 'O valor será refletido no saldo da conta de destino em Contas Bancárias.'} {isEditing && 'Os rendimentos da caixinha também serão recalculados quando a data ou o valor mudar.'}</div>
     {(sourceIsRequired || destinationIsRequired) && !sourceOptions.length && <div className="form-footnote">Cadastre uma conta bancária antes de movimentar o valor da caixinha.</div>}
-    <div className="form-actions"><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button onClick={submit} disabled={(sourceIsRequired && !form.sourceAccountId) || (destinationIsRequired && !form.destinationAccountId) || !sourceOptions.length}>Confirmar</Button></div>
+    <div className="form-actions"><Button variant="secondary" onClick={onClose}>Cancelar</Button><Button onClick={submit} disabled={(sourceIsRequired && !form.sourceAccountId) || (destinationIsRequired && !form.destinationAccountId) || !sourceOptions.length}>{isEditing ? 'Salvar alterações' : 'Confirmar'}</Button></div>
   </div></Modal>;
 }
