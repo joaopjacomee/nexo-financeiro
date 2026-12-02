@@ -62,6 +62,8 @@ export interface Reserve {
 }
 export interface ReserveMovement {
   id: ID; reserveId: ID; type: 'deposit' | 'withdrawal' | 'yield' | 'adjustment'; amountCents: number; date: string; notes?: string;
+  /** Source account selected when this deposit was reserved. Snapshotted so later account edits/deletions do not erase the origin. */
+  sourceAccountId?: ID; sourceName?: string;
   /** Only the amount added to the reserve after this feature was enabled affects free bank cash. */
   availableBalanceImpactCents?: number; linkedTransactionId?: ID; linkedClosingId?: ID;
 }
