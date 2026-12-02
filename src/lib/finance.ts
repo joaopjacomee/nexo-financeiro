@@ -1,6 +1,6 @@
-import type { Account, Card, Debtor, Installment, Reserve, Transaction } from '../types';
+import type { Account, Card, Debtor, Installment, Reserve, ReserveMovement, Transaction } from '../types';
 import { db } from './db';
-import { calculateAvailableCardLimit, calculateFreeCashCents, calculateMonthlyFreeCents, calculatePersonalCardCommitmentCents, calculateUnpaidCardCommitmentCents, FINANCIAL_START_MONTH, isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses } from './calculations';
+import { calculateAvailableCardLimit, calculateFreeCashCents, calculateMonthlyFreeCents, calculatePersonalCardCommitmentCents, calculateReserveAccountImpactCents, calculateUnpaidCardCommitmentCents, FINANCIAL_START_MONTH, isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses } from './calculations';
 import { thisMonth, today } from './format';
 
 export interface AccountBalance { account: Account; balanceCents: number; }
@@ -11,9 +11,10 @@ export interface MonthSummary {
   receivedCents: number; paidCashExpensesCents: number;
 }
 
-export async function getAccountBalances(): Promise<AccountBalance[]> {
-  const [accounts, transactions, transfers, debtorPayments, invoicePayments, investmentMovements] = await Promise.all([
+export async function getAccountBalances(options: { includeReserveTransfers?: boolean } = {}): Promise<AccountBalance[]> {
+  const [accounts, transactions, transfers, debtorPayments, invoicePayments, investmentMovements, reserveMovements] = await Promise.all([
     db.accounts.toArray(), db.transactions.toArray(), db.transfers.toArray(), db.debtorPayments.toArray(), db.invoicePayments.toArray(), db.investmentMovements.toArray(),
+    options.includeReserveTransfers ? db.reserveMovements.toArray() : Promise.resolve([] as ReserveMovement[]),
   ]);
   return accounts.map((account) => {
     let balance = account.initialBalanceCents;
@@ -32,6 +33,9 @@ export async function getAccountBalances(): Promise<AccountBalance[]> {
     for (const movement of investmentMovements) {
       if (movement.accountId !== account.id) continue;
       balance += movement.type === 'withdrawal' ? movement.amountCents : -movement.amountCents;
+    }
+    if (options.includeReserveTransfers) {
+      balance += calculateReserveAccountImpactCents(reserveMovements, account.id, today());
     }
     return { account, balanceCents: balance };
   });
