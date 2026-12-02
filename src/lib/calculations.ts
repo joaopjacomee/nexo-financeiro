@@ -153,6 +153,32 @@ export function calculateReserveWithdrawalImpactCents(withdrawalCents: number, c
   return releasedCents === 0 ? 0 : -releasedCents;
 }
 
+/** Account balance impact of reserve transfers that have an explicit bank account. */
+export function calculateReserveAccountImpactCents(
+  movements: Array<{
+    type: 'deposit' | 'withdrawal' | 'yield' | 'adjustment';
+    amountCents: number;
+    date: string;
+    sourceAccountId?: string;
+    destinationAccountId?: string;
+    linkedTransactionId?: string;
+  }>,
+  accountId: string,
+  referenceDate: string,
+): number {
+  return movements.reduce((impact, movement) => {
+    if (!isExpenseInAccountingPeriod(movement.date) || movement.date > referenceDate) return impact;
+    if (movement.type === 'deposit' && movement.sourceAccountId === accountId) {
+      return impact - movement.amountCents;
+    }
+    // A linked withdrawal paid directly from a reserve is an expense, not a bank deposit.
+    if (movement.type === 'withdrawal' && !movement.linkedTransactionId && movement.destinationAccountId === accountId) {
+      return impact + movement.amountCents;
+    }
+    return impact;
+  }, 0);
+}
+
 /** Wishlist spending is independent from cash, investments, and patrimony. */
 export function calculateWishlistRemainingCents(initialCents: number, purchasesCents: number[]): number {
   return initialCents - purchasesCents.reduce((sum, amount) => sum + amount, 0);
