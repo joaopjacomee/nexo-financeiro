@@ -176,6 +176,124 @@ export async function moveReserve(input: { reserveId: string; type: 'deposit' | 
   });
 }
 
+function previousIsoDay(date: string): string {
+  const value = new Date(`${date}T00:00:00.000Z`);
+  value.setUTCDate(value.getUTCDate() - 1);
+  return value.toISOString().slice(0, 10);
+}
+
+/** Rebuild automatic yields after editing an older manual reserve movement. */
+async function rebuildReserveYieldsFromDate(reserveId: string, startDate: string) {
+  const referenceDate = today();
+  if (startDate > referenceDate) return;
+
+  await db.reserves.update(reserveId, { lastYieldDate: previousIsoDay(startDate), yieldRemainderCents: 0 });
+  await db.reserveMovements.where('reserveId').equals(reserveId)
+    .filter((move) => move.type === 'yield' && move.date >= startDate)
+    .delete();
+
+  const closings = (await db.reserveClosings.where('reserveId').equals(reserveId).toArray())
+    .filter((closing) => `${closing.month}-${String(daysInMonth(closing.month)).padStart(2, '0')}` >= startDate)
+    .sort((a, b) => a.month.localeCompare(b.month));
+
+  for (const closing of closings) {
+    const closingDate = `${closing.month}-${String(daysInMonth(closing.month)).padStart(2, '0')}`;
+    await db.reserveMovements.filter((move) => move.linkedClosingId === closing.id).delete();
+    await processReserveYields(closingDate);
+
+    const movements = await db.reserveMovements.where('reserveId').equals(reserveId).toArray();
+    const estimatedBalanceCents = movements
+      .filter((move) => move.date <= closingDate)
+      .reduce((sum, move) => sum + reserveMovementDelta(move.type, move.amountCents), 0);
+    const differenceCents = closing.actualBalanceCents - estimatedBalanceCents;
+    await db.reserveClosings.update(closing.id, { estimatedBalanceCents, differenceCents });
+    if (differenceCents !== 0) {
+      await db.reserveMovements.add({
+        id: makeId(),
+        reserveId,
+        type: 'adjustment',
+        amountCents: differenceCents,
+        date: closingDate,
+        notes: `Ajuste do fechamento de ${closing.month}`,
+        linkedClosingId: closing.id,
+      });
+    }
+    await db.reserves.update(reserveId, { lastYieldDate: closingDate, yieldRemainderCents: 0 });
+  }
+
+  await processReserveYields(referenceDate);
+}
+
+export async function editReserveMovement(input: {
+  movementId: string;
+  amountCents: number;
+  date: string;
+  notes?: string;
+  sourceAccountId?: string;
+  destinationAccountId?: string;
+}) {
+  if (!Number.isSafeInteger(input.amountCents) || input.amountCents <= 0) throw new Error('Informe um valor válido maior que zero.');
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.date)) throw new Error('Informe uma data válida.');
+
+  let reserveId = '';
+  let recalculateFrom: string | undefined;
+  await db.transaction('rw', [db.accounts, db.reserves, db.reserveMovements], async () => {
+    const existing = await db.reserveMovements.get(input.movementId);
+    if (!existing) throw new Error('Movimentação da caixinha não encontrada.');
+    if (existing.type !== 'deposit' && existing.type !== 'withdrawal') {
+      throw new Error('Somente aportes e retiradas manuais podem ser editados aqui.');
+    }
+    if (existing.linkedTransactionId) {
+      throw new Error('Essa retirada está vinculada a uma despesa. Edite a despesa na aba Movimentações.');
+    }
+    if (!(await db.reserves.get(existing.reserveId))) throw new Error('Caixinha não encontrada.');
+
+    const movements = await db.reserveMovements.where('reserveId').equals(existing.reserveId).toArray();
+    const otherMovements = movements.filter((move) => move.id !== existing.id);
+    const balanceWithoutMovement = otherMovements
+      .reduce((sum, move) => sum + reserveMovementDelta(move.type, move.amountCents), 0);
+    if (existing.type === 'withdrawal' && input.amountCents > balanceWithoutMovement) {
+      throw new Error('A retirada não pode superar o saldo disponível na caixinha.');
+    }
+
+    let account: Account | undefined;
+    if (existing.type === 'deposit') {
+      if (!input.sourceAccountId) throw new Error('Selecione a conta de origem do aporte.');
+      account = await db.accounts.get(input.sourceAccountId);
+      if (!account) throw new Error('A conta de origem selecionada não foi encontrada.');
+    } else {
+      if (!input.destinationAccountId) throw new Error('Selecione a conta que recebeu a retirada.');
+      account = await db.accounts.get(input.destinationAccountId);
+      if (!account) throw new Error('A conta de destino selecionada não foi encontrada.');
+    }
+
+    const countedBalanceWithoutMovement = otherMovements
+      .reduce((sum, move) => sum + (move.availableBalanceImpactCents ?? 0), 0);
+    const availableBalanceImpactCents = existing.type === 'deposit'
+      ? input.amountCents
+      : calculateReserveWithdrawalImpactCents(input.amountCents, countedBalanceWithoutMovement);
+    const accountName = [account.institution.trim(), account.name.trim() !== account.institution.trim() ? account.name.trim() : '']
+      .filter(Boolean).join(' · ') || account.name;
+
+    await db.reserveMovements.update(existing.id, {
+      amountCents: input.amountCents,
+      date: input.date,
+      notes: input.notes?.trim() || undefined,
+      sourceAccountId: existing.type === 'deposit' ? account.id : undefined,
+      sourceName: existing.type === 'deposit' ? accountName : undefined,
+      destinationAccountId: existing.type === 'withdrawal' ? account.id : undefined,
+      destinationName: existing.type === 'withdrawal' ? accountName : undefined,
+      availableBalanceImpactCents,
+    });
+    reserveId = existing.reserveId;
+    if (existing.amountCents !== input.amountCents || existing.date !== input.date) {
+      recalculateFrom = existing.date < input.date ? existing.date : input.date;
+    }
+  });
+
+  if (recalculateFrom) await rebuildReserveYieldsFromDate(reserveId, recalculateFrom);
+}
+
 export async function deleteReserve(reserveId: string) {
   await db.transaction('rw', db.reserves, db.reserveMovements, db.reserveClosings, async () => {
     await db.reserveMovements.where('reserveId').equals(reserveId).delete();
