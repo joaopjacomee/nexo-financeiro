@@ -233,7 +233,7 @@ export async function editReserveMovement(input: {
   destinationAccountId?: string;
 }) {
   if (!Number.isSafeInteger(input.amountCents) || input.amountCents <= 0) throw new Error('Informe um valor válido maior que zero.');
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.date)) throw new Error('Informe uma data válida.');
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(input.date)) throw new Error('Informe uma data válida.');
 
   let reserveId = '';
   let recalculateFrom: string | undefined;
