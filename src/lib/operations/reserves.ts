@@ -133,7 +133,7 @@ export async function saveReserveClosing(input: { reserveId: string; month: stri
   return closing;
 }
 
-export async function moveReserve(input: { reserveId: string; type: 'deposit' | 'withdrawal'; amountCents: number; date: string; notes?: string; sourceAccountId?: string }) {
+export async function moveReserve(input: { reserveId: string; type: 'deposit' | 'withdrawal'; amountCents: number; date: string; notes?: string; sourceAccountId?: string; destinationAccountId?: string }) {
   const reserve = await db.reserves.get(input.reserveId);
   if (!reserve) throw new Error('Caixinha não encontrada.');
   const moves = await db.reserveMovements.where('reserveId').equals(input.reserveId).toArray();
@@ -143,10 +143,15 @@ export async function moveReserve(input: { reserveId: string; type: 'deposit' | 
   if (input.type === 'withdrawal' && input.amountCents > balance) throw new Error('A retirada não pode superar o valor reservado.');
 
   let sourceAccount: Account | undefined;
+  let destinationAccount: Account | undefined;
   if (input.type === 'deposit') {
     if (!input.sourceAccountId) throw new Error('Selecione a conta de origem do valor reservado.');
     sourceAccount = await db.accounts.get(input.sourceAccountId);
     if (!sourceAccount) throw new Error('A conta de origem selecionada não foi encontrada.');
+  } else {
+    if (!input.destinationAccountId) throw new Error('Selecione a conta que receberá o valor retirado.');
+    destinationAccount = await db.accounts.get(input.destinationAccountId);
+    if (!destinationAccount) throw new Error('A conta de destino selecionada não foi encontrada.');
   }
 
   const availableBalanceImpactCents = input.type === 'deposit'
@@ -154,6 +159,9 @@ export async function moveReserve(input: { reserveId: string; type: 'deposit' | 
     : calculateReserveWithdrawalImpactCents(input.amountCents, countedBalance);
   const sourceName = sourceAccount
     ? [sourceAccount.institution.trim(), sourceAccount.name.trim() !== sourceAccount.institution.trim() ? sourceAccount.name.trim() : ''].filter(Boolean).join(' · ') || sourceAccount.name
+    : undefined;
+  const destinationName = destinationAccount
+    ? [destinationAccount.institution.trim(), destinationAccount.name.trim() !== destinationAccount.institution.trim() ? destinationAccount.name.trim() : ''].filter(Boolean).join(' · ') || destinationAccount.name
     : undefined;
   await db.reserveMovements.add({
     id: makeId(),
@@ -163,6 +171,7 @@ export async function moveReserve(input: { reserveId: string; type: 'deposit' | 
     date: input.date,
     notes: input.notes,
     ...(sourceAccount ? { sourceAccountId: sourceAccount.id, sourceName } : {}),
+    ...(destinationAccount ? { destinationAccountId: destinationAccount.id, destinationName } : {}),
     availableBalanceImpactCents,
   });
 }
