@@ -149,7 +149,7 @@ export async function initializeDatabase() {
     await db.transaction('rw', db.settings, db.debtors, db.debtorPayments, db.transactions, async () => {
       const familyDebtorIds = new Set(
         (await db.debtors.toArray())
-          .filter((debtor) => debtor.person.trim().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('pt-BR') === 'familia')
+          .filter((debtor) => debtor.person.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR') === 'familia')
           .map((debtor) => debtor.id),
       );
       const payments = await db.debtorPayments.toArray();
