@@ -223,7 +223,7 @@ export async function receiveDebtorPayment(input: { debtorId: string; accountId:
   const received = payments.reduce((sum, item) => sum + item.amountCents, 0);
   const remaining = debtor.originalCents - received;
   if (!Number.isSafeInteger(input.amountCents) || input.amountCents <= 0 || input.amountCents > remaining) throw new Error('O recebimento deve ser maior que zero e não pode superar o saldo devido.');
-  const isFamily = debtor.person.trim().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('pt-BR') === 'familia';
+  const isFamily = debtor.person.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR') === 'familia';
   const linkedTransactionId = isFamily ? undefined : makeId();
   const paymentTransaction: Transaction | undefined = linkedTransactionId ? {
     id: linkedTransactionId,
