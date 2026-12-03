@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, Bell, CalendarClock, CheckCircle2, Wallet } from 'lucide-react';
 import { db } from '../lib/db';
 import { getCategorySpend, getPatrimony, getReserveBalances } from '../lib/finance';
-import { money, today } from '../lib/format';
+import { FINANCIAL_START_MONTH } from '../lib/calculations';
+import { money, monthBR, today } from '../lib/format';
 import type { Snapshot } from '../app/types';
 
 type AlertItem = { id: string; tone: 'warning' | 'danger' | 'success'; title: string; detail: string };
@@ -44,14 +45,27 @@ export function FinancialAlerts({ data, month, revision, showValues }: {
       }
 
       const dueLimit = dateAfter(7);
-      const dueByCard = new Map<string, number>();
+      // Use the due-soon installment only to identify which card/month deserves an alert.
+      // The displayed open balance must include the whole invoice (and prior unpaid
+      // invoices), because payInvoice allocates payments to the oldest open installments
+      // up to the selected month, not only to installments inside the 7-day window.
+      const dueSoonByCard = new Map<string, string>();
       for (const item of installments) {
         if (item.dueDate < today() || item.dueDate > dueLimit || item.amountCents <= item.paidCents) continue;
-        dueByCard.set(item.cardId, (dueByCard.get(item.cardId) ?? 0) + item.amountCents - item.paidCents);
+        const currentDueMonth = dueSoonByCard.get(item.cardId);
+        if (!currentDueMonth || item.dueMonth > currentDueMonth) dueSoonByCard.set(item.cardId, item.dueMonth);
       }
-      for (const [cardId, amount] of dueByCard) {
+      for (const [cardId, dueMonth] of dueSoonByCard) {
         const card = data.cards.find((item) => item.id === cardId);
-        found.push({ id: `card-${cardId}`, tone: 'warning', title: `Fatura próxima do vencimento: ${card?.name ?? 'Cartão'}`, detail: `Vence nos próximos 7 dias · Em aberto: ${money(amount)}.` });
+        const openAmount = installments
+          .filter((item) => item.cardId === cardId && item.dueMonth >= FINANCIAL_START_MONTH && item.dueMonth <= dueMonth)
+          .reduce((sum, item) => sum + Math.max(0, item.amountCents - item.paidCents), 0);
+        found.push({
+          id: `card-${cardId}`,
+          tone: 'warning',
+          title: `Fatura próxima do vencimento: ${card?.name ?? 'Cartão'}`,
+          detail: `Vence nos próximos 7 dias · Em aberto até ${monthBR(dueMonth)}: ${money(openAmount)}.`,
+        });
       }
 
       const threshold = Number(thresholdSetting?.value ?? 0);
