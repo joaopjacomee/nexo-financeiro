@@ -143,6 +143,24 @@ export async function initializeDatabase() {
       await db.settings.put({ key: 'incomeCategoriesRemoved', value: true });
     });
   }
+  // Recebimentos da Família permanecem no histórico da dívida e no saldo bancário,
+  // mas não devem gerar receitas nem aparecer na lista de movimentações.
+  if (!(await db.settings.get('familyDebtorPaymentsExcludedFromIncome'))) {
+    await db.transaction('rw', db.settings, db.debtors, db.debtorPayments, db.transactions, async () => {
+      const familyDebtorIds = new Set(
+        (await db.debtors.toArray())
+          .filter((debtor) => debtor.person.trim().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('pt-BR') === 'familia')
+          .map((debtor) => debtor.id),
+      );
+      const payments = await db.debtorPayments.toArray();
+      for (const payment of payments) {
+        if (!familyDebtorIds.has(payment.debtorId) || !payment.linkedTransactionId) continue;
+        await db.transactions.delete(payment.linkedTransactionId);
+        await db.debtorPayments.update(payment.id, { linkedTransactionId: undefined });
+      }
+      await db.settings.put({ key: 'familyDebtorPaymentsExcludedFromIncome', value: true });
+    });
+  }
   const currentMonth = firstUsageMonth();
   if (!(await db.months.get(currentMonth))) {
     await db.months.put({ id: currentMonth, month: currentMonth, createdAt: new Date().toISOString() });
