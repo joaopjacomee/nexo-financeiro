@@ -223,8 +223,9 @@ export async function receiveDebtorPayment(input: { debtorId: string; accountId:
   const received = payments.reduce((sum, item) => sum + item.amountCents, 0);
   const remaining = debtor.originalCents - received;
   if (!Number.isSafeInteger(input.amountCents) || input.amountCents <= 0 || input.amountCents > remaining) throw new Error('O recebimento deve ser maior que zero e não pode superar o saldo devido.');
-  const linkedTransactionId = makeId();
-  const paymentTransaction: Transaction = {
+  const isFamily = debtor.person.trim().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('pt-BR') === 'familia';
+  const linkedTransactionId = isFamily ? undefined : makeId();
+  const paymentTransaction: Transaction | undefined = linkedTransactionId ? {
     id: linkedTransactionId,
     type: 'income',
     description: `Pagamento - ${debtor.person}`,
@@ -237,11 +238,13 @@ export async function receiveDebtorPayment(input: { debtorId: string; accountId:
     accountId: input.accountId,
     notes: input.notes,
     createdAt: new Date().toISOString(),
-  };
+  } : undefined;
   await db.transaction('rw', db.debtorPayments, db.transactions, db.months, async () => {
     await db.debtorPayments.add({ id: makeId(), ...input, linkedTransactionId });
-    await db.transactions.add(paymentTransaction);
-    await db.months.put({ id: paymentTransaction.month, month: paymentTransaction.month, createdAt: new Date().toISOString() });
+    if (paymentTransaction) {
+      await db.transactions.add(paymentTransaction);
+      await db.months.put({ id: paymentTransaction.month, month: paymentTransaction.month, createdAt: new Date().toISOString() });
+    }
   });
 }
 
