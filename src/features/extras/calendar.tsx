@@ -3,13 +3,13 @@ import { Bookmark, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, GitCo
 import { db } from '../../lib/db';
 import { dateBR, fromCents, money, monthBR, today, toCents } from '../../lib/format';
 import { getCategorySpend, getInstallmentsForMonth, getMonthSummary } from '../../lib/finance';
-import { isTransactionVisibleByDate } from '../../lib/calculations';
+import { calculatePersonalExpenseShareCents, isTransactionVisibleByDate } from '../../lib/calculations';
 import { Heading, MonthControl, Panel } from "./kit";
 import type { ExtraProps } from "./kit";
 
 export type CalendarEvent = { id: string; date: string; title: string; kind: 'income' | 'expense' | 'installment' | 'reserve' | 'card-due'; amountCents: number; detail: string };
 
-export function FinancialCalendarPage({ month, setMonth, revision, showValues }: ExtraProps) {
+export function FinancialCalendarPage({ month, setMonth, revision, showValues, data, privateSectionsUnlocked = false }: ExtraProps) {
   const [selectedDate, setSelectedDate] = useState(month + '-01');
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   useEffect(() => { setSelectedDate(month + '-01'); }, [month]);
@@ -21,9 +21,18 @@ export function FinancialCalendarPage({ month, setMonth, revision, showValues }:
       db.purchases.toArray(),
       db.reserveMovements.where('date').between(month + '-01', month + '-31', true, true).toArray(),
       db.cards.toArray(),
-    ]).then(([transactions, installments, purchases, reserves, cards]) => {
+      db.debtorPayments.toArray(),
+    ]).then(([transactions, installments, purchases, reserves, cards, debtorPayments]) => {
       if (!active) return;
-      const rows: CalendarEvent[] = transactions.filter((item) => item.status !== 'cancelled' && isTransactionVisibleByDate(item.date, today())).map((item) => ({
+      const debtorRelatedTransactionIds = new Set([
+        ...data.debtors.map((debtor) => debtor.linkedTransactionId).filter((id): id is string => Boolean(id)),
+        ...debtorPayments.map((payment) => payment.linkedTransactionId).filter((id): id is string => Boolean(id)),
+      ]);
+      const rows: CalendarEvent[] = transactions.filter((item) =>
+        item.status !== 'cancelled'
+        && isTransactionVisibleByDate(item.date, today())
+        && (privateSectionsUnlocked || !debtorRelatedTransactionIds.has(item.id))
+      ).map((item) => ({
         id: item.id, date: item.date, title: item.description, kind: item.type, amountCents: item.amountCents,
         detail: item.type === 'income' ? 'Entrada' : 'Saída',
       }));
@@ -44,6 +53,12 @@ export function FinancialCalendarPage({ month, setMonth, revision, showValues }:
       for (const item of installments.filter((entry) => isTransactionVisibleByDate(entry.dueDate, today()))) {
         const purchase = purchaseMap.get(item.purchaseId);
         if (purchase?.isFamilyDebt) continue;
+        if (!privateSectionsUnlocked && purchase) {
+          const debtorTotalCents = data.debtors
+            .filter((debtor) => debtor.sharedPurchaseId === purchase.id)
+            .reduce((sum, debtor) => sum + debtor.originalCents, 0);
+          if (purchase.isDebtorCredit || calculatePersonalExpenseShareCents(purchase.totalCents, [debtorTotalCents]) <= 0) continue;
+        }
         rows.push({ id: item.id, date: item.dueDate, title: purchase?.description ?? 'Compra no crédito', kind: 'installment', amountCents: item.amountCents, detail: 'Parcela ' + item.number + '/' + item.count + ' · Fatura' });
       }
       for (const move of reserves.filter((entry) => isTransactionVisibleByDate(entry.date, today()))) {
@@ -52,7 +67,7 @@ export function FinancialCalendarPage({ month, setMonth, revision, showValues }:
       setEvents(rows.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title)));
     });
     return () => { active = false; };
-  }, [month, revision]);
+  }, [month, revision, privateSectionsUnlocked, data.debtors]);
   const [year, monthNumber] = month.split('-').map(Number);
   const firstWeekday = new Date(year, monthNumber - 1, 1).getDay();
   const totalDays = new Date(year, monthNumber, 0).getDate();

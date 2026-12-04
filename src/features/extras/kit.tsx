@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Bookmark, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, GitCompareArrows, Plus, Repeat2, Trash2 } from 'lucide-react';
 import { dateBR, fromCents, money, monthBR, today, toCents } from '../../lib/format';
-import type { Category, RecurringFrequency, RecurringTransaction, Transaction, TransactionTemplate } from '../../types';
+import type { Category, Debtor, RecurringFrequency, RecurringTransaction, Transaction, TransactionTemplate } from '../../types';
 
-export type ExtraData = { categories: Category[]; accounts: Array<{ id: string; name: string }>; cards: Array<{ id: string; name: string }> };
+export type ExtraData = { categories: Category[]; accounts: Array<{ id: string; name: string }>; cards: Array<{ id: string; name: string }>; debtors: Debtor[] };
 
 export type ExtraProps = {
   data: ExtraData; month: string; setMonth: (value: string) => void; showValues: boolean; revision: number;
   act: (action: () => Promise<unknown>, success?: string) => Promise<boolean>;
+  privateSectionsUnlocked?: boolean;
 };
 
 export type FrequencyValue = '' | RecurringFrequency;
