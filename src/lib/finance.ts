@@ -181,8 +181,7 @@ export async function getCategorySpend(month: string) {
     const credit = purchases
       .filter((purchase) => {
         if (purchase.categoryId !== category.id || purchase.isFamilyDebt || purchase.isDebtorCredit) return false;
-        const card = cardById.get(purchase.cardId);
-        return Boolean(card && getCreditPurchaseCategoryMonth(purchase.purchaseDate, card.closingDay) === month);
+        return getCreditPurchaseCategoryMonth(purchase.purchaseDate) === month;
       })
       .reduce((sum, purchase) => sum + calculatePersonalExpenseShareCents(
         purchase.totalCents,
