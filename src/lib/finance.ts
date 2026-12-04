@@ -1,6 +1,6 @@
 import type { Account, Card, Debtor, Installment, Reserve, ReserveMovement, Transaction } from '../types';
 import { db } from './db';
-import { calculateAvailableCardLimit, calculateFreeCashCents, calculateMonthlyFreeCents, calculatePersonalCardCommitmentCents, calculateReserveAccountImpactCents, calculateUnpaidCardCommitmentCents, FINANCIAL_START_MONTH, isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses } from './calculations';
+import { calculateAvailableCardLimit, calculateFreeCashCents, calculateMonthlyFreeCents, calculatePersonalCardCommitmentCents, calculateReserveAccountImpactCents, calculateUnpaidCardCommitmentCents, FINANCIAL_START_MONTH, getCreditPurchaseCategoryMonth, isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses } from './calculations';
 import { thisMonth, today } from './format';
 
 export interface AccountBalance { account: Account; balanceCents: number; }
@@ -143,8 +143,9 @@ export async function getPatrimony() {
 }
 
 export async function getCategorySpend(month: string) {
-  const [categories, transactions, installments, purchases, debtors] = await Promise.all([
-    db.categories.toArray(), db.transactions.where('month').equals(month).toArray(), db.installments.where('dueMonth').equals(month).toArray(), db.purchases.toArray(), db.debtors.toArray(),
+  const [categories, transactions, installments, purchases, debtors, cards] = await Promise.all([
+    db.categories.toArray(), db.transactions.where('month').equals(month).toArray(), db.installments.toArray(),
+    db.purchases.toArray(), db.debtors.toArray(), db.cards.toArray(),
   ]);
   const debtorAmountsByPurchaseId = new Map<string, number[]>();
   for (const debtor of debtors) {
@@ -153,16 +154,27 @@ export async function getCategorySpend(month: string) {
     amounts.push(debtor.originalCents);
     debtorAmountsByPurchaseId.set(debtor.sharedPurchaseId, amounts);
   }
-  const purchaseById = new Map(purchases.map((purchase) => [purchase.id, purchase]));
+  const cardById = new Map(cards.map((card) => [card.id, card]));
+  const installmentsByPurchaseId = new Map<string, Installment[]>();
+  for (const installment of installments) {
+    const rows = installmentsByPurchaseId.get(installment.purchaseId) ?? [];
+    rows.push(installment);
+    installmentsByPurchaseId.set(installment.purchaseId, rows);
+  }
   return categories.map((category) => {
     const direct = transactions.filter((tx) => tx.type === 'expense' && tx.status !== 'cancelled' && isTransactionVisibleByDate(tx.date, today()) && isExpenseInAccountingPeriod(tx.date) && tx.categoryId === category.id).reduce((sum, tx) => sum + tx.amountCents, 0);
-    const purchaseIds = new Set(purchases.filter((purchase) => purchase.categoryId === category.id && !purchase.isFamilyDebt).map((purchase) => purchase.id));
-    const credit = isMonthInAccountingPeriod(month) ? installments.filter((item) => {
-      if (!purchaseIds.has(item.purchaseId)) return false;
-      const purchase = purchaseById.get(item.purchaseId);
-      const debtorAmounts = debtorAmountsByPurchaseId.get(item.purchaseId) ?? [];
-      return !purchase || !shouldHideDebtorInstallmentFromExpenses(item.amountCents, purchase.totalCents, debtorAmounts);
-    }).reduce((sum, item) => sum + item.amountCents, 0) : 0;
+    // Category reports attribute the full credit purchase once to its spending
+    // month, using the card's closing day. Invoice cash flow still uses dueMonth.
+    const credit = purchases.filter((purchase) => {
+      if (purchase.categoryId !== category.id || purchase.isFamilyDebt) return false;
+      const card = cardById.get(purchase.cardId);
+      if (!card || getCreditPurchaseCategoryMonth(purchase.purchaseDate, card.closingDay) !== month) return false;
+      const debtorAmounts = debtorAmountsByPurchaseId.get(purchase.id) ?? [];
+      const relatedInstallments = installmentsByPurchaseId.get(purchase.id) ?? [];
+      return !relatedInstallments.some((item) =>
+        shouldHideDebtorInstallmentFromExpenses(item.amountCents, purchase.totalCents, debtorAmounts)
+      );
+    }).reduce((sum, purchase) => sum + purchase.totalCents, 0);
     return { category, spentCents: direct + credit };
   }).filter((item) => item.spentCents > 0);
 }
