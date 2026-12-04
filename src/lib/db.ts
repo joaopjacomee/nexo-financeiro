@@ -115,6 +115,36 @@ export async function initializeDatabase() {
       await db.categories.delete(legacyDebtorCategory.id);
     });
   }
+  // Consolidate duplicate built-in/custom "Diversos" categories without losing links.
+  const diverseCategories = (await db.categories.toArray())
+    .filter((category) => category.name.trim().toLocaleLowerCase('pt-BR') === 'diversos')
+    .sort((a, b) => {
+      const aIsDefault = a.id.startsWith('default-category-') ? 0 : 1;
+      const bIsDefault = b.id.startsWith('default-category-') ? 0 : 1;
+      return aIsDefault - bIsDefault || a.sortOrder - b.sortOrder || a.id.localeCompare(b.id);
+    });
+  if (diverseCategories.length > 1) {
+    const canonical = diverseCategories[0];
+    const duplicateIds = diverseCategories.slice(1).map((category) => category.id);
+    await db.transaction('rw', db.categories, db.transactions, db.purchases, db.debtors, db.monthlyBudgets, async () => {
+      await db.transactions.where('categoryId').anyOf(duplicateIds).modify({ categoryId: canonical.id });
+      await db.purchases.where('categoryId').anyOf(duplicateIds).modify({ categoryId: canonical.id });
+      await db.debtors.where('categoryId').anyOf(duplicateIds).modify({ categoryId: canonical.id });
+
+      const duplicateBudgets = await db.monthlyBudgets.where('categoryId').anyOf(duplicateIds).toArray();
+      for (const budget of duplicateBudgets) {
+        const existing = await db.monthlyBudgets.where('[month+categoryId]').equals([budget.month, canonical.id]).first();
+        if (existing) {
+          await db.monthlyBudgets.update(existing.id, { budgetCents: existing.budgetCents + budget.budgetCents });
+          await db.monthlyBudgets.delete(budget.id);
+        } else {
+          await db.monthlyBudgets.update(budget.id, { categoryId: canonical.id });
+        }
+      }
+      await db.categories.bulkDelete(duplicateIds);
+    });
+  }
+
   const accountCount = await db.accounts.count();
   if (accountCount === 0) {
     await db.accounts.bulkPut([
