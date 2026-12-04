@@ -156,21 +156,20 @@ test('gasto por categoria considera somente a parte pessoal de compras divididas
   assert.equal(calculatePersonalExpenseShareCents(0, [1000]), 0);
 });
 
-test('gastos no crédito seguem o mês do ciclo de compra definido pelo fechamento do cartão', () => {
-  // Cartão com fechamento no dia 05: até o dia 05 fica no mês atual; depois, no próximo.
-  assert.equal(getCreditPurchaseCategoryMonth('2026-12-01', 5), '2026-12');
-  assert.equal(getCreditPurchaseCategoryMonth('2026-12-05', 5), '2026-12');
-  assert.equal(getCreditPurchaseCategoryMonth('2026-12-06', 5), '2027-01');
+test('compras no crédito entram na categoria no mês da compra, independentemente do pagamento da fatura', () => {
+  // Mesmo que a fatura seja paga em dezembro, a compra feita em novembro pertence a novembro.
+  assert.equal(getCreditPurchaseCategoryMonth('2026-11-01'), '2026-11');
+  assert.equal(getCreditPurchaseCategoryMonth('2026-11-15'), '2026-11');
+  assert.equal(getCreditPurchaseCategoryMonth('2026-11-30'), '2026-11');
 
-  // Cartão com fechamento no dia 14 (ex.: compras anteriores ao fechamento).
-  assert.equal(getCreditPurchaseCategoryMonth('2026-11-09', 14), '2026-11');
-  assert.equal(getCreditPurchaseCategoryMonth('2026-11-14', 14), '2026-11');
-  assert.equal(getCreditPurchaseCategoryMonth('2026-11-15', 14), '2026-12');
+  // A compra feita em dezembro permanece em dezembro, mesmo após o fechamento do cartão.
+  assert.equal(getCreditPurchaseCategoryMonth('2026-12-06'), '2026-12');
+  assert.equal(getCreditPurchaseCategoryMonth('2026-12-31'), '2026-12');
+  assert.equal(getCreditPurchaseCategoryMonth('2027-01-02'), '2027-01');
 
-  // A virada do ano também é tratada corretamente.
-  assert.equal(getCreditPurchaseCategoryMonth('2026-12-31', 30), '2027-01');
-  assert.equal(getCreditPurchaseCategoryMonth('2026-02-30', 5), undefined);
-  assert.equal(getCreditPurchaseCategoryMonth('2026-12-01', 0), undefined);
+  // Datas inválidas não são atribuídas a uma categoria.
+  assert.equal(getCreditPurchaseCategoryMonth('2026-02-30'), undefined);
+  assert.equal(getCreditPurchaseCategoryMonth('invalid'), undefined);
 });
 
 test('despesas de preparação anteriores a dezembro de 2026 não entram no período financeiro', () => {

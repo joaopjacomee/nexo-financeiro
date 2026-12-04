@@ -143,9 +143,9 @@ export async function getPatrimony() {
 }
 
 export async function getCategorySpend(month: string) {
-  const [categories, transactions, purchases, debtors, cards] = await Promise.all([
+  const [categories, transactions, purchases, debtors] = await Promise.all([
     db.categories.toArray(), db.transactions.where('month').equals(month).toArray(),
-    db.purchases.toArray(), db.debtors.toArray(), db.cards.toArray(),
+    db.purchases.toArray(), db.debtors.toArray(),
   ]);
   const sharedExpenseAmountsById = new Map<string, number[]>();
   const sharedPurchaseAmountsById = new Map<string, number[]>();
@@ -163,7 +163,6 @@ export async function getCategorySpend(month: string) {
     }
     if (debtor.linkedTransactionId) debtorLoanTransactionIds.add(debtor.linkedTransactionId);
   }
-  const cardById = new Map(cards.map((card) => [card.id, card]));
   return categories.map((category) => {
     const direct = transactions
       .filter((tx) => tx.type === 'expense'
