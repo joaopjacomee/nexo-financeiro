@@ -250,7 +250,7 @@ export function calculatePersonalCardCommitmentCents(
  * purchases after closing belong to the following month's category totals.
  */
 export function getCreditPurchaseCategoryMonth(purchaseDate: string, closingDay: number): string | undefined {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(purchaseDate) || !Number.isInteger(closingDay) || closingDay < 1 || closingDay > 31) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(purchaseDate) || !Number.isInteger(closingDay) || closingDay < 1 || closingDay > 31) {
     return undefined;
   }
   const [year, month, day] = purchaseDate.split('-').map(Number);
