@@ -21,6 +21,16 @@ export function calculateAvailableCardLimit(limitCents: number, unpaidInstallmen
   return Math.max(0, limitCents - unpaidInstallmentsCents);
 }
 
+/** Returns only the owner's part of an expense after subtracting all linked debtor shares. */
+export function calculatePersonalExpenseShareCents(totalCents: number, debtorAmountsCents: readonly number[]): number {
+  if (!Number.isSafeInteger(totalCents) || totalCents <= 0) return 0;
+  const allocatedCents = debtorAmountsCents.reduce((sum, amountCents) => {
+    if (!Number.isSafeInteger(amountCents) || amountCents <= 0 || sum >= totalCents) return sum;
+    return sum + Math.min(amountCents, totalCents - sum);
+  }, 0);
+  return totalCents - allocatedCents;
+}
+
 /** Hide high-value purchases linked to debtors from the general movements list. */
 export function shouldHideDebtorPurchaseFromMovements(totalCents: number, hasDebtorLink: boolean): boolean {
   return hasDebtorLink && totalCents > 100_000;

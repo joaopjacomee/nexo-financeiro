@@ -36,16 +36,29 @@ import { COLORS } from "../components/charts/palette";
 import { FinancialAlerts } from "../components/FinancialAlerts";
 import { Button, EmptyState, MoneyInput, MonthSelector, PageHeading, Panel, PanelHeader, StatCard } from "../components/ui";
 
-export function Dashboard({ data, month, setMonth, showValues, revision, navigate, onNewTransaction }: CommonProps & { navigate: (key: PageKey) => void; onNewTransaction: () => void }) {
+export function Dashboard({ data, month, setMonth, showValues, revision, navigate, onNewTransaction, privateSectionsUnlocked = false }: CommonProps & { navigate: (key: PageKey) => void; onNewTransaction: () => void }) {
   const [summary, setSummary] = useState<Awaited<ReturnType<typeof getMonthSummary>> | null>(null);
   const [categorySpend, setCategorySpend] = useState<Awaited<ReturnType<typeof getCategorySpend>>>([]);
   const [recent, setRecent] = useState<Transaction[]>([]);
   useEffect(() => {
     let active = true;
-    Promise.all([getMonthSummary(month), getCategorySpend(month), db.transactions.orderBy('date').reverse().toArray()])
-      .then(([monthSummary, categoryRows, transactions]) => { if (active) { setSummary(monthSummary); setCategorySpend(categoryRows); setRecent(transactions.filter((item) => isTransactionVisibleByDate(item.date, today()) && (item.type !== 'expense' || isExpenseInAccountingPeriod(item.date))).slice(0, 6)); } });
+    Promise.all([getMonthSummary(month), getCategorySpend(month), db.transactions.orderBy('date').reverse().toArray(), db.debtorPayments.toArray()])
+      .then(([monthSummary, categoryRows, transactions, debtorPayments]) => {
+        if (!active) return;
+        setSummary(monthSummary);
+        setCategorySpend(categoryRows);
+        const restrictedTransactionIds = new Set([
+          ...data.debtors.map((debtor) => debtor.linkedTransactionId).filter((id): id is string => Boolean(id)),
+          ...debtorPayments.map((payment) => payment.linkedTransactionId).filter((id): id is string => Boolean(id)),
+        ]);
+        setRecent(transactions.filter((item) =>
+          isTransactionVisibleByDate(item.date, today())
+          && (item.type !== 'expense' || isExpenseInAccountingPeriod(item.date))
+          && (privateSectionsUnlocked || !restrictedTransactionIds.has(item.id))
+        ).slice(0, 6));
+      });
     return () => { active = false; };
-  }, [month, revision]);
+  }, [month, revision, privateSectionsUnlocked, data.debtors]);
   const accountName = (id?: string) => data.accounts.find((account) => account.id === id)?.name ?? '—';
   const expenses = (summary?.cashExpensesCents ?? 0) + (summary?.installmentsCents ?? 0);
   return <>
@@ -66,7 +79,7 @@ export function Dashboard({ data, month, setMonth, showValues, revision, navigat
           <Button variant="secondary" onClick={() => navigate('accounts')}><Landmark size={15}/> Contas bancárias</Button>
           <Button variant="secondary" onClick={() => navigate('cards')}><CreditCard size={15}/> Cartões</Button>
           <Button variant="secondary" onClick={() => navigate('reserves')}><PiggyBank size={15}/> Caixinhas</Button>
-          <Button variant="secondary" onClick={() => navigate('debtors')}><HandCoins size={15}/> Devedores</Button>
+          {privateSectionsUnlocked && <Button variant="secondary" onClick={() => navigate('debtors')}><HandCoins size={15}/> Devedores</Button>}
         </div>
       </Panel>
       <Panel><PanelHeader title="Movimentações recentes" subtitle="Últimos seis registros" action={<button className="link-button" onClick={() => navigate('transactions')}>Ver todas <ArrowRight size={13}/></button>}/>

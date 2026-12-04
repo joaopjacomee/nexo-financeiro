@@ -197,7 +197,7 @@ export default function App() {
     setPrivateSectionsUnlocked(enabled);
     if (!enabled && (page === 'debtors' || page === 'wishlist')) setPage('dashboard');
   };
-  const common = { data: snapshot, month, setMonth, showValues, revision, refresh, act, query };
+  const common = { data: snapshot, month, setMonth, showValues, revision, refresh, act, query, privateSectionsUnlocked };
   const openTransactionForm = () => { setPage('transactions'); setOpenNewTransaction(true); setMobileNav(false); };
 
   if (!ready) return <div className="loading-screen"><div className="brand-mark">N</div><strong>Preparando seu espaço financeiro</strong><span>Inicializando o armazenamento local…</span></div>;

@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { db, initializeDatabase } from '../lib/db';
 import { dateBR, daysInMonth, firstUsageMonth, fromCents, makeId, money, monthBR, today, toCents } from '../lib/format';
-import { isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses, shouldHideDebtorPurchaseFromMovements } from '../lib/calculations';
+import { calculatePersonalExpenseShareCents, isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses, shouldHideDebtorPurchaseFromMovements } from '../lib/calculations';
 import {
   getAccountBalances, getCardMetrics, getCategorySpend, getDebtorMetrics, getInstallmentsForMonth,
   getMonthSummary, getPatrimony, getReserveBalances,
@@ -75,6 +75,7 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
   const [tagFilter, setTagFilter] = useState('');
   const [showHistory, setShowHistory] = useState(false);
   const [historyRows, setHistoryRows] = useState<AuditLog[]>([]);
+  const [debtorPaymentTransactionIds, setDebtorPaymentTransactionIds] = useState<string[]>([]);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [copying, setCopying] = useState<Transaction | null>(null);
   const [copyingPurchase, setCopyingPurchase] = useState<Purchase | null>(null);
@@ -104,24 +105,36 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
       .then((rows) => { if (active) setHistoryRows(rows); });
     return () => { active = false; };
   }, [showHistory, revision]);
+  useEffect(() => {
+    let active = true;
+    db.debtorPayments.toArray().then((payments) => {
+      if (active) setDebtorPaymentTransactionIds(payments.map((payment) => payment.linkedTransactionId).filter((id): id is string => Boolean(id)));
+    });
+    return () => { active = false; };
+  }, [revision]);
+  const debtorRelatedTransactionIds = new Set([
+    ...data.debtors.map((debtor) => debtor.linkedTransactionId).filter((id): id is string => Boolean(id)),
+    ...debtorPaymentTransactionIds,
+  ]);
   const minimumCents = minimumAmount.trim() ? Math.round(Number(minimumAmount.replace(',', '.')) * 100) : undefined;
   const maximumCents = maximumAmount.trim() ? Math.round(Number(maximumAmount.replace(',', '.')) * 100) : undefined;
   const queryText = (search || query).toLowerCase();
   const transactionMatchesAdvanced = (item: Transaction) => {
-    const linkedPeople = data.debtors.filter((debtor) => debtor.sharedExpenseId === item.id || debtor.linkedTransactionId === item.id);
+    const linkedPeople = privateSectionsUnlocked ? data.debtors.filter((debtor) => debtor.sharedExpenseId === item.id || debtor.linkedTransactionId === item.id) : [];
     const dateMatch = (!startDate || item.date >= startDate) && (!endDate || item.date <= endDate);
     const amountMatch = (minimumCents === undefined || item.amountCents >= minimumCents) && (maximumCents === undefined || item.amountCents <= maximumCents);
-    const personMatch = !personFilter || linkedPeople.some((debtor) => debtor.person === personFilter);
+    const personMatch = !privateSectionsUnlocked || !personFilter || linkedPeople.some((debtor) => debtor.person === personFilter);
     const accountMatch = !accountFilter || (accountFilter.startsWith('account:') && item.accountId === accountFilter.slice(8));
     const tagMatch = !tagFilter || (item.tags ?? []).includes(tagFilter);
     const searchMatch = `${item.description} ${item.notes ?? ''} ${(item.tags ?? []).join(' ')} ${linkedPeople.map((person) => person.person).join(' ')}`.toLowerCase().includes(queryText);
     return dateMatch && amountMatch && personMatch && accountMatch && tagMatch && searchMatch;
   };
   const filtered = items.filter((item) => {
-    const hasDebtorLink = item.type === 'expense' && data.debtors.some((debtor) => debtor.sharedExpenseId === item.id);
-    const hiddenFromMovements = item.type === 'expense'
+    const hasDebtorLink = privateSectionsUnlocked && item.type === 'expense' && data.debtors.some((debtor) => debtor.sharedExpenseId === item.id);
+    const hiddenFromMovements = privateSectionsUnlocked && item.type === 'expense'
       && shouldHideDebtorPurchaseFromMovements(item.amountCents, hasDebtorLink);
-    return !hiddenFromMovements &&
+    const hiddenDebtorTransaction = !privateSectionsUnlocked && debtorRelatedTransactionIds.has(item.id);
+    return !hiddenDebtorTransaction && !hiddenFromMovements &&
       (!categoryFilters.length || categoryFilters.includes(item.categoryId ?? 'uncategorized')) &&
       (!statusFilters.length || item.type === 'income' || statusFilters.includes(item.expenseClass ?? 'Essencial')) &&
       (!paymentFilters.length || paymentFilters.includes(item.paymentMode)) &&
@@ -129,21 +142,27 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
   }).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
   const filteredInstallments = monthInstallments.filter((item) => {
     const purchase = data.purchases.find((entry) => entry.id === item.purchaseId);
-    const linkedPeople = purchase ? data.debtors.filter((debtor) => debtor.sharedPurchaseId === purchase.id) : [];
+    const allLinkedDebtors = purchase ? data.debtors.filter((debtor) => debtor.sharedPurchaseId === purchase.id) : [];
+    const linkedPeople = privateSectionsUnlocked ? allLinkedDebtors : [];
     const text = `${purchase?.description ?? ''} ${purchase?.notes ?? ''} ${(purchase?.tags ?? []).join(' ')} ${linkedPeople.map((person) => person.person).join(' ')}`.toLowerCase();
-    const hasDebtorLink = Boolean(purchase?.isDebtorCredit || linkedPeople.length);
-    const debtorAmountsCents = linkedPeople.map((debtor) => debtor.originalCents);
+    const hasDebtorLink = Boolean(purchase?.isDebtorCredit || allLinkedDebtors.length);
+    const debtorAmountsCents = allLinkedDebtors.map((debtor) => debtor.originalCents);
+    const personalShareCents = purchase
+      ? calculatePersonalExpenseShareCents(purchase.totalCents, debtorAmountsCents)
+      : item.amountCents;
     const hiddenFromMovements = purchase
-      ? shouldHideDebtorPurchaseFromMovements(purchase.totalCents, hasDebtorLink)
-        || shouldHideDebtorInstallmentFromExpenses(item.amountCents, purchase.totalCents, debtorAmountsCents)
+      ? privateSectionsUnlocked
+        ? shouldHideDebtorPurchaseFromMovements(purchase.totalCents, hasDebtorLink)
+          || shouldHideDebtorInstallmentFromExpenses(item.amountCents, purchase.totalCents, debtorAmountsCents)
+        : Boolean(purchase.isDebtorCredit || purchase.isFamilyDebt || personalShareCents <= 0)
       : false;
     const date = purchase?.purchaseDate ?? item.dueDate;
     const dateMatch = (!startDate || date >= startDate) && (!endDate || date <= endDate);
     const amountMatch = (minimumCents === undefined || item.amountCents >= minimumCents) && (maximumCents === undefined || item.amountCents <= maximumCents);
-    const personMatch = !personFilter || linkedPeople.some((debtor) => debtor.person === personFilter);
+    const personMatch = !privateSectionsUnlocked || !personFilter || linkedPeople.some((debtor) => debtor.person === personFilter);
     const accountMatch = !accountFilter || (accountFilter.startsWith('card:') && item.cardId === accountFilter.slice(5));
     const tagMatch = !tagFilter || (purchase?.tags ?? []).includes(tagFilter);
-    return !purchase?.isFamilyDebt && !hiddenFromMovements &&
+    return (privateSectionsUnlocked || (!purchase?.isDebtorCredit && !purchase?.isFamilyDebt && personalShareCents > 0)) && (!privateSectionsUnlocked || !purchase?.isFamilyDebt) && !hiddenFromMovements &&
       (!categoryFilters.length || categoryFilters.includes(purchase?.categoryId ?? 'uncategorized')) &&
       (!statusFilters.length || statusFilters.includes(purchase?.expenseClass ?? 'Essencial')) &&
       (!paymentFilters.length || paymentFilters.includes('card-credit')) &&
@@ -202,7 +221,7 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
       <label>Data final<input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)}/></label>
       <label>Valor mínimo (R$)<input type="number" min="0" step="0.01" value={minimumAmount} onChange={(e) => setMinimumAmount(e.target.value)} placeholder="0,00"/></label>
       <label>Valor máximo (R$)<input type="number" min="0" step="0.01" value={maximumAmount} onChange={(e) => setMaximumAmount(e.target.value)} placeholder="0,00"/></label>
-      <label>Pessoa<select value={personFilter} onChange={(e) => setPersonFilter(e.target.value)}><option value="">Todas as pessoas</option>{Array.from(new Set(data.debtors.map((debtor) => debtor.person.trim()).filter(Boolean))).sort((a,b) => a.localeCompare(b, 'pt-BR')).map((person) => <option key={person} value={person}>{person}</option>)}</select></label>
+      {privateSectionsUnlocked && <label>Pessoa<select value={personFilter} onChange={(e) => setPersonFilter(e.target.value)}><option value="">Todas as pessoas</option>{Array.from(new Set(data.debtors.map((debtor) => debtor.person.trim()).filter(Boolean))).sort((a,b) => a.localeCompare(b, 'pt-BR')).map((person) => <option key={person} value={person}>{person}</option>)}</select></label>}
       <label>Conta ou cartão<select value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)}><option value="">Todas as contas e cartões</option><optgroup label="Contas">{data.accounts.map((account) => <option key={account.id} value={`account:${account.id}`}>{account.name}</option>)}</optgroup><optgroup label="Cartões">{data.cards.map((card) => <option key={card.id} value={`card:${card.id}`}>{card.name}</option>)}</optgroup></select></label>
       <label>Etiqueta<select value={tagFilter} onChange={(e) => setTagFilter(e.target.value)}><option value="">Todas as etiquetas</option>{Array.from(new Set([...data.transactions.flatMap((item) => item.tags ?? []), ...data.purchases.flatMap((item) => item.tags ?? [])])).sort((a,b) => a.localeCompare(b, 'pt-BR')).map((tag) => <option key={tag} value={tag}>{tag}</option>)}</select></label>
       <button type="button" className="link-button" onClick={() => { setStartDate(''); setEndDate(''); setMinimumAmount(''); setMaximumAmount(''); setPersonFilter(''); setAccountFilter(''); setTagFilter(''); }}>Limpar filtros avançados</button>
@@ -213,10 +232,10 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
         <button type="button" className={`movement-type-tab income ${movementTab === 'income' ? 'active' : ''}`} aria-pressed={movementTab === 'income'} onClick={() => setMovementTab('income')}>
           <span className="movement-tab-icon"><ArrowDownLeft size={16}/></span><span className="movement-tab-copy"><strong>Entradas</strong><small>{incomeRows.length} movimentações</small></span>
         </button>
-      </div><div className="table-scroll"><table><thead><tr><th>DESCRIÇÃO</th><th>CATEGORIA</th><th>CONTA / MEIO</th><th>DATA</th><th>CLASSIFICAÇÃO</th><th>VALOR</th><th>AÇÕES</th></tr></thead><tbody>{visibleMovementRows.map((row) => row.kind === 'transaction' ? (() => { const item = row.item; const sharedDebtors = data.debtors.filter((debtor) => debtor.sharedExpenseId === item.id); return <tr key={item.id}><td><div className="table-title"><span className={`tx-type-icon ${item.type}`}>{item.type === 'income' ? <ArrowDownLeft size={14}/> : <ArrowUpRight size={14}/>}</span><div><strong>{item.description}</strong>{item.notes && <small>{item.notes}</small>}{sharedDebtors.length > 0 && <div className="movement-split-info"><span className="split-badge"><Users size={12}/> Conta dividida</span><small>Com {sharedDebtors.map((debtor) => debtor.person).join(', ')}</small></div>}{(item.tags ?? []).length > 0 && <div className="movement-tags">{item.tags!.map((tag) => <span className="tag-chip" key={tag}><Tag size={10}/>{tag}</span>)}</div>}</div></div></td><td>{item.type === 'income' ? '—' : data.categories.find((cat) => cat.id === item.categoryId)?.name ?? '—'}</td><td>{item.paymentMode === 'reserve-plans' ? 'Reserva' : accountName(item.accountId)} <small className="subline">{item.paymentMode === 'reserve-plans' ? (data.reserves.find((reserve) => reserve.id === item.reserveId)?.name ?? 'Reserva selecionada') : item.paymentMode === 'pix' ? 'Pix' : item.paymentMode === 'cash' ? 'Dinheiro' : item.paymentMode === 'card-debit' ? 'Cartão débito' : item.paymentMode === 'card-credit' ? 'Cartão de crédito' : 'Outro'}</small></td><td>{dateBR(item.date)}</td><td>{item.type === 'income' ? <span className="status-pill status-received">Receita</span> : <span className="status-pill">{item.expenseClass ?? 'Essencial'}</span>}</td><td className={item.type === 'income' ? 'positive' : 'negative'}>{showValues ? money(item.amountCents) : '••••'}</td><td><div className="row-actions"><button className="icon-button mini" title={item.type === 'expense' ? 'Editar despesa' : 'Editar receita'} aria-label={item.type === 'expense' ? 'Editar despesa' : 'Editar receita'} onClick={() => { setEditing(item); setCopying(null); setModal(true); }}><Pencil size={14}/></button><button className="icon-button mini" title="Copiar movimentação" aria-label="Copiar movimentação" onClick={() => { setEditing(null); setCopying(item); setCopyingPurchase(null); setModal(true); }}><Copy size={14}/></button><button className="icon-button mini danger-icon" title="Excluir" onClick={() => { void act(() => deleteTransaction(item.id)); }}><Trash2 size={14}/></button></div></td></tr>; })() : (() => { const installment = row.item; const purchase = data.purchases.find((entry) => entry.id === installment.purchaseId); const card = data.cards.find((entry) => entry.id === installment.cardId); const sharedDebtors = purchase ? data.debtors.filter((debtor) => debtor.sharedPurchaseId === purchase.id) : []; return <tr key={`installment-${installment.id}`}><td><div className="table-title"><span className="tx-type-icon expense"><CreditCard size={14}/></span><div><strong>{purchase?.description ?? 'Compra parcelada'}</strong><small className="subline">Parcela {installment.number}/{installment.count}</small>{sharedDebtors.length > 0 && <div className="movement-split-info"><span className="split-badge"><Users size={12}/> Conta dividida</span><small>Com {sharedDebtors.map((debtor) => debtor.person).join(', ')}</small></div>}{(purchase?.tags ?? []).length > 0 && <div className="movement-tags">{purchase!.tags!.map((tag) => <span className="tag-chip" key={tag}><Tag size={10}/>{tag}</span>)}</div>}</div></div></td><td>{data.categories.find((cat) => cat.id === purchase?.categoryId)?.name ?? '—'}</td><td>{card?.name ?? 'Cartão'}<small className="subline">Cartão de crédito</small></td><td>{dateBR(purchase?.purchaseDate ?? installment.dueDate)}</td><td><span className="status-pill">{purchase?.expenseClass ?? 'Essencial'}</span></td><td className="negative">{showValues ? money(installment.amountCents) : '••••'}</td><td><div className="row-actions">{purchase && <><button className="icon-button mini" title="Editar parcelamento completo" aria-label="Editar parcelamento completo" onClick={() => setEditingPurchase(purchase)}><Pencil size={14}/></button><button className="icon-button mini" title="Copiar compra" aria-label="Copiar compra" onClick={() => { setCopyingPurchase(purchase); setCopying(null); setModal(false); }}><Copy size={14}/></button><button className="icon-button mini danger-icon" title="Excluir compra e todas as parcelas" aria-label="Excluir compra e todas as parcelas" onClick={() => { void act(() => deletePurchase(purchase.id), 'Compra e todas as parcelas excluídas.'); }}><Trash2 size={14}/></button></>}</div></td></tr>; })())}</tbody></table>{!visibleMovementRows.length && <TableEmpty text="Nenhuma movimentação encontrada para os filtros selecionados."/>}</div><div className="movement-totals" aria-live="polite"><div className="movement-total expense"><span>Total gasto</span><strong>{showValues ? money(movementTotals.expensesCents) : '••••'}</strong></div><div className="movement-total income"><span>Total que entrou</span><strong>{showValues ? money(movementTotals.incomeCents) : '••••'}</strong></div></div></Panel>
+      </div><div className="table-scroll"><table><thead><tr><th>DESCRIÇÃO</th><th>CATEGORIA</th><th>CONTA / MEIO</th><th>DATA</th><th>CLASSIFICAÇÃO</th><th>VALOR</th><th>AÇÕES</th></tr></thead><tbody>{visibleMovementRows.map((row) => row.kind === 'transaction' ? (() => { const item = row.item; const sharedDebtors = privateSectionsUnlocked ? data.debtors.filter((debtor) => debtor.sharedExpenseId === item.id) : []; return <tr key={item.id}><td><div className="table-title"><span className={`tx-type-icon ${item.type}`}>{item.type === 'income' ? <ArrowDownLeft size={14}/> : <ArrowUpRight size={14}/>}</span><div><strong>{item.description}</strong>{item.notes && <small>{item.notes}</small>}{sharedDebtors.length > 0 && <div className="movement-split-info"><span className="split-badge"><Users size={12}/> Conta dividida</span><small>Com {sharedDebtors.map((debtor) => debtor.person).join(', ')}</small></div>}{(item.tags ?? []).length > 0 && <div className="movement-tags">{item.tags!.map((tag) => <span className="tag-chip" key={tag}><Tag size={10}/>{tag}</span>)}</div>}</div></div></td><td>{item.type === 'income' ? '—' : data.categories.find((cat) => cat.id === item.categoryId)?.name ?? '—'}</td><td>{item.paymentMode === 'reserve-plans' ? 'Reserva' : accountName(item.accountId)} <small className="subline">{item.paymentMode === 'reserve-plans' ? (data.reserves.find((reserve) => reserve.id === item.reserveId)?.name ?? 'Reserva selecionada') : item.paymentMode === 'pix' ? 'Pix' : item.paymentMode === 'cash' ? 'Dinheiro' : item.paymentMode === 'card-debit' ? 'Cartão débito' : item.paymentMode === 'card-credit' ? 'Cartão de crédito' : 'Outro'}</small></td><td>{dateBR(item.date)}</td><td>{item.type === 'income' ? <span className="status-pill status-received">Receita</span> : <span className="status-pill">{item.expenseClass ?? 'Essencial'}</span>}</td><td className={item.type === 'income' ? 'positive' : 'negative'}>{showValues ? money(item.amountCents) : '••••'}</td><td><div className="row-actions"><button className="icon-button mini" title={item.type === 'expense' ? 'Editar despesa' : 'Editar receita'} aria-label={item.type === 'expense' ? 'Editar despesa' : 'Editar receita'} onClick={() => { setEditing(item); setCopying(null); setModal(true); }}><Pencil size={14}/></button><button className="icon-button mini" title="Copiar movimentação" aria-label="Copiar movimentação" onClick={() => { setEditing(null); setCopying(item); setCopyingPurchase(null); setModal(true); }}><Copy size={14}/></button><button className="icon-button mini danger-icon" title="Excluir" onClick={() => { void act(() => deleteTransaction(item.id)); }}><Trash2 size={14}/></button></div></td></tr>; })() : (() => { const installment = row.item; const purchase = data.purchases.find((entry) => entry.id === installment.purchaseId); const card = data.cards.find((entry) => entry.id === installment.cardId); const sharedDebtors = privateSectionsUnlocked && purchase ? data.debtors.filter((debtor) => debtor.sharedPurchaseId === purchase.id) : []; return <tr key={`installment-${installment.id}`}><td><div className="table-title"><span className="tx-type-icon expense"><CreditCard size={14}/></span><div><strong>{purchase?.description ?? 'Compra parcelada'}</strong><small className="subline">Parcela {installment.number}/{installment.count}</small>{sharedDebtors.length > 0 && <div className="movement-split-info"><span className="split-badge"><Users size={12}/> Conta dividida</span><small>Com {sharedDebtors.map((debtor) => debtor.person).join(', ')}</small></div>}{(purchase?.tags ?? []).length > 0 && <div className="movement-tags">{purchase!.tags!.map((tag) => <span className="tag-chip" key={tag}><Tag size={10}/>{tag}</span>)}</div>}</div></div></td><td>{data.categories.find((cat) => cat.id === purchase?.categoryId)?.name ?? '—'}</td><td>{card?.name ?? 'Cartão'}<small className="subline">Cartão de crédito</small></td><td>{dateBR(purchase?.purchaseDate ?? installment.dueDate)}</td><td><span className="status-pill">{purchase?.expenseClass ?? 'Essencial'}</span></td><td className="negative">{showValues ? money(installment.amountCents) : '••••'}</td><td><div className="row-actions">{purchase && <><button className="icon-button mini" title="Editar parcelamento completo" aria-label="Editar parcelamento completo" onClick={() => setEditingPurchase(purchase)}><Pencil size={14}/></button><button className="icon-button mini" title="Copiar compra" aria-label="Copiar compra" onClick={() => { setCopyingPurchase(purchase); setCopying(null); setModal(false); }}><Copy size={14}/></button><button className="icon-button mini danger-icon" title="Excluir compra e todas as parcelas" aria-label="Excluir compra e todas as parcelas" onClick={() => { void act(() => deletePurchase(purchase.id), 'Compra e todas as parcelas excluídas.'); }}><Trash2 size={14}/></button></>}</div></td></tr>; })())}</tbody></table>{!visibleMovementRows.length && <TableEmpty text="Nenhuma movimentação encontrada para os filtros selecionados."/>}</div><div className="movement-totals" aria-live="polite"><div className="movement-total expense"><span>Total gasto</span><strong>{showValues ? money(movementTotals.expensesCents) : '••••'}</strong></div><div className="movement-total income"><span>Total que entrou</span><strong>{showValues ? money(movementTotals.incomeCents) : '••••'}</strong></div></div></Panel>
     {modal && <TransactionModal data={data} month={month} editing={editing} copyFrom={copying} privateSectionsUnlocked={privateSectionsUnlocked} onClose={() => { setModal(false); setEditing(null); setCopying(null); }} onSubmit={submit}/> }
-    {copyingPurchase && <PurchaseModal data={data} initialPurchase={copyingPurchase} onClose={() => setCopyingPurchase(null)} act={act}/ >}
-    {editingPurchase && <PurchaseEditModal purchase={editingPurchase} data={data} act={act} onClose={() => setEditingPurchase(null)}/> }
+    {copyingPurchase && <PurchaseModal data={data} initialPurchase={copyingPurchase} privateSectionsUnlocked={privateSectionsUnlocked} onClose={() => setCopyingPurchase(null)} act={act}/ >}
+    {editingPurchase && <PurchaseEditModal purchase={editingPurchase} data={data} act={act} privateSectionsUnlocked={privateSectionsUnlocked} onClose={() => setEditingPurchase(null)}/> }
     {showHistory && <Modal title="Histórico de alterações" onClose={() => setShowHistory(false)}>
       <div className="audit-history-list">{historyRows.length ? historyRows.map((entry) => <div className="audit-history-item" key={entry.id}>
         <div><strong>{entry.summary}</strong><small>{new Date(entry.createdAt).toLocaleString('pt-BR')} · Usuário local</small>

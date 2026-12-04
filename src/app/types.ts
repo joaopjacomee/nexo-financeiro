@@ -21,4 +21,4 @@ export interface Snapshot {
   debtors: Debtor[]; reserves: Reserve[]; months: { id: string; month: string }[];
 }
 
-export type CommonProps = { data: Snapshot; month: string; setMonth: (v: string) => void; showValues: boolean; revision: number; refresh: () => void; act: (action: () => Promise<unknown>, success?: string) => Promise<boolean>; query: string };
+export type CommonProps = { data: Snapshot; month: string; setMonth: (v: string) => void; showValues: boolean; revision: number; refresh: () => void; act: (action: () => Promise<unknown>, success?: string) => Promise<boolean>; query: string; privateSectionsUnlocked?: boolean };

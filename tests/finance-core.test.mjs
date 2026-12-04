@@ -4,6 +4,7 @@ import {
   allocateInvoicePayment,
   calculateAvailableCardLimit,
   calculatePersonalCardCommitmentCents,
+  calculatePersonalExpenseShareCents,
   calculateUnpaidCardCommitmentCents,
   shouldHideDebtorPurchaseFromMovements,
   shouldHideDebtorInstallmentFromExpenses,
@@ -146,6 +147,14 @@ test('lista de desejo desconta compras do valor inicial sem interferir no patrim
   assert.equal(calculateWishlistRemainingCents(10000, [12000]), -2000);
 });
 
+
+test('gasto por categoria considera somente a parte pessoal de compras divididas', () => {
+  assert.equal(calculatePersonalExpenseShareCents(12000, [3000, 2000]), 7000);
+  assert.equal(calculatePersonalExpenseShareCents(12000, []), 12000);
+  assert.equal(calculatePersonalExpenseShareCents(12000, [7000, 8000]), 0);
+  assert.equal(calculatePersonalExpenseShareCents(12000, [-500, 0, 2500]), 9500);
+  assert.equal(calculatePersonalExpenseShareCents(0, [1000]), 0);
+});
 
 test('gastos no crédito seguem o mês do ciclo de compra definido pelo fechamento do cartão', () => {
   // Cartão com fechamento no dia 05: até o dia 05 fica no mês atual; depois, no próximo.

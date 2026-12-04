@@ -1,6 +1,6 @@
 import type { Account, Card, Debtor, Installment, Reserve, ReserveMovement, Transaction } from '../types';
 import { db } from './db';
-import { calculateAvailableCardLimit, calculateFreeCashCents, calculateMonthlyFreeCents, calculatePersonalCardCommitmentCents, calculateReserveAccountImpactCents, calculateUnpaidCardCommitmentCents, FINANCIAL_START_MONTH, getCreditPurchaseCategoryMonth, isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses } from './calculations';
+import { calculateAvailableCardLimit, calculateFreeCashCents, calculateMonthlyFreeCents, calculatePersonalCardCommitmentCents, calculatePersonalExpenseShareCents, calculateReserveAccountImpactCents, calculateUnpaidCardCommitmentCents, FINANCIAL_START_MONTH, getCreditPurchaseCategoryMonth, isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses } from './calculations';
 import { thisMonth, today } from './format';
 
 export interface AccountBalance { account: Account; balanceCents: number; }
@@ -143,38 +143,52 @@ export async function getPatrimony() {
 }
 
 export async function getCategorySpend(month: string) {
-  const [categories, transactions, installments, purchases, debtors, cards] = await Promise.all([
-    db.categories.toArray(), db.transactions.where('month').equals(month).toArray(), db.installments.toArray(),
+  const [categories, transactions, purchases, debtors, cards] = await Promise.all([
+    db.categories.toArray(), db.transactions.where('month').equals(month).toArray(),
     db.purchases.toArray(), db.debtors.toArray(), db.cards.toArray(),
   ]);
-  const debtorAmountsByPurchaseId = new Map<string, number[]>();
+  const sharedExpenseAmountsById = new Map<string, number[]>();
+  const sharedPurchaseAmountsById = new Map<string, number[]>();
+  const debtorLoanTransactionIds = new Set<string>();
   for (const debtor of debtors) {
-    if (!debtor.sharedPurchaseId) continue;
-    const amounts = debtorAmountsByPurchaseId.get(debtor.sharedPurchaseId) ?? [];
-    amounts.push(debtor.originalCents);
-    debtorAmountsByPurchaseId.set(debtor.sharedPurchaseId, amounts);
+    if (debtor.sharedExpenseId) {
+      const amounts = sharedExpenseAmountsById.get(debtor.sharedExpenseId) ?? [];
+      amounts.push(debtor.originalCents);
+      sharedExpenseAmountsById.set(debtor.sharedExpenseId, amounts);
+    }
+    if (debtor.sharedPurchaseId) {
+      const amounts = sharedPurchaseAmountsById.get(debtor.sharedPurchaseId) ?? [];
+      amounts.push(debtor.originalCents);
+      sharedPurchaseAmountsById.set(debtor.sharedPurchaseId, amounts);
+    }
+    if (debtor.linkedTransactionId) debtorLoanTransactionIds.add(debtor.linkedTransactionId);
   }
   const cardById = new Map(cards.map((card) => [card.id, card]));
-  const installmentsByPurchaseId = new Map<string, Installment[]>();
-  for (const installment of installments) {
-    const rows = installmentsByPurchaseId.get(installment.purchaseId) ?? [];
-    rows.push(installment);
-    installmentsByPurchaseId.set(installment.purchaseId, rows);
-  }
   return categories.map((category) => {
-    const direct = transactions.filter((tx) => tx.type === 'expense' && tx.status !== 'cancelled' && isTransactionVisibleByDate(tx.date, today()) && isExpenseInAccountingPeriod(tx.date) && tx.categoryId === category.id).reduce((sum, tx) => sum + tx.amountCents, 0);
-    // Category reports attribute the full credit purchase once to its spending
-    // month, using the card's closing day. Invoice cash flow still uses dueMonth.
-    const credit = purchases.filter((purchase) => {
-      if (purchase.categoryId !== category.id || purchase.isFamilyDebt) return false;
-      const card = cardById.get(purchase.cardId);
-      if (!card || getCreditPurchaseCategoryMonth(purchase.purchaseDate, card.closingDay) !== month) return false;
-      const debtorAmounts = debtorAmountsByPurchaseId.get(purchase.id) ?? [];
-      const relatedInstallments = installmentsByPurchaseId.get(purchase.id) ?? [];
-      return !relatedInstallments.some((item) =>
-        shouldHideDebtorInstallmentFromExpenses(item.amountCents, purchase.totalCents, debtorAmounts)
-      );
-    }).reduce((sum, purchase) => sum + purchase.totalCents, 0);
+    const direct = transactions
+      .filter((tx) => tx.type === 'expense'
+        && tx.status !== 'cancelled'
+        && isTransactionVisibleByDate(tx.date, today())
+        && isExpenseInAccountingPeriod(tx.date)
+        && tx.categoryId === category.id
+        && !debtorLoanTransactionIds.has(tx.id))
+      .reduce((sum, tx) => sum + calculatePersonalExpenseShareCents(
+        tx.amountCents,
+        sharedExpenseAmountsById.get(tx.id) ?? [],
+      ), 0);
+
+    // Category totals include only the owner's share of credit purchases.
+    // Purchases registered entirely as a debtor's expense are excluded.
+    const credit = purchases
+      .filter((purchase) => {
+        if (purchase.categoryId !== category.id || purchase.isFamilyDebt || purchase.isDebtorCredit) return false;
+        const card = cardById.get(purchase.cardId);
+        return Boolean(card && getCreditPurchaseCategoryMonth(purchase.purchaseDate, card.closingDay) === month);
+      })
+      .reduce((sum, purchase) => sum + calculatePersonalExpenseShareCents(
+        purchase.totalCents,
+        sharedPurchaseAmountsById.get(purchase.id) ?? [],
+      ), 0);
     return { category, spentCents: direct + credit };
   }).filter((item) => item.spentCents > 0);
 }
