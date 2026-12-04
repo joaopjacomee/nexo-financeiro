@@ -67,9 +67,9 @@ export function ReportsPage({ data, month, setMonth, showValues, revision }: Com
   const chartData = spend.map((item) => ({ name: item.category.name, gasto: item.spentCents / 100 }));
   const categoryTotalCents = spend.reduce((sum, item) => sum + item.spentCents, 0);
   const classRows = [
-    { name: 'Investimento', amountCents: classificationTotals.Investimento, color: '#60a5fa' },
-    { name: 'Essencial', amountCents: classificationTotals.Essencial, color: '#38bdf8' },
-    { name: 'Supérfluo', amountCents: classificationTotals['Supérfluo'], color: '#df8b45' },
+    { name: 'Investimento', amountCents: classificationTotals.Investimento, color: '#61C3AE' },
+    { name: 'Essencial', amountCents: classificationTotals.Essencial, color: '#4CC38A' },
+    { name: 'Supérfluo', amountCents: classificationTotals['Supérfluo'], color: '#F07E81' },
   ];
   const classificationTotalCents = classRows.reduce((sum, item) => sum + item.amountCents, 0);
   return <>

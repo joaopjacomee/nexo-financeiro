@@ -145,6 +145,25 @@ export async function initializeDatabase() {
     });
   }
 
+  // Recolor only untouched built-in category colors for the navy/aqua theme.
+  // Custom category colors selected by the user remain unchanged.
+  if (!(await db.settings.get('navyAquaCategoryPaletteInitialized'))) {
+    const previousDefaultColors = new Set([
+      '#0F9D75', '#0EA5E9', '#D9468A', '#E69A22', '#64748B', '#8B5CF6',
+      '#2563EB', '#C026D3', '#0D9488', '#EA580C', '#A16207', '#65A30D',
+      '#E11D48', '#7C3AED', '#DC2626', '#475569', '#0891B2', '#CA8A04',
+    ]);
+    await db.transaction('rw', db.categories, db.settings, async () => {
+      for (let index = 0; index < defaultCategoryNames.length; index += 1) {
+        const category = await db.categories.get(`default-category-${index + 1}`);
+        if (category && previousDefaultColors.has(category.color.toUpperCase())) {
+          await db.categories.update(category.id, { color: CATEGORY_PALETTE[index % CATEGORY_PALETTE.length] });
+        }
+      }
+      await db.settings.put({ key: 'navyAquaCategoryPaletteInitialized', value: true });
+    });
+  }
+
   const accountCount = await db.accounts.count();
   if (accountCount === 0) {
     await db.accounts.bulkPut([

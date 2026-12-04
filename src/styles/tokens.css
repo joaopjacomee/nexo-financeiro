@@ -1,36 +1,39 @@
 @layer tokens, legacy, theme;
 @layer tokens {
   :root {
-    color-scheme: light;
+    color-scheme: dark;
 
-    --brand-950: #34204f;
-    --brand-900: #482b6d;
-    --brand-800: #5b36a2;
-    --brand-700: #7446c4;
-    --brand-600: #8054d6;
-    --brand-500: #9b7ae1;
-    --brand-100: #eee7f8;
-    --brand-50: #f7f3fc;
+    /* Nexo navy + aqua palette */
+    --brand-950: #0B1220;
+    --brand-900: #121D2E;
+    --brand-800: #18263A;
+    --brand-700: #61C3AE;
+    --brand-600: #4CC38A;
+    --brand-500: #8AD8C8;
+    --brand-100: rgba(97, 195, 174, .16);
+    --brand-50: #18263A;
 
     /* Compatibility aliases used by legacy components. */
     --purple: var(--brand-700);
     --purple-2: var(--brand-600);
     --purple-3: var(--brand-500);
     --lavender: var(--brand-50);
-    --green: #17865a;
-    --red: #d95470;
+    --green: #4CC38A;
+    --red: #F07E81;
 
-    --text: #302a40;
-    --muted: #777187;
-    --border: #e7e1ef;
-    --shadow: 0 12px 34px rgba(39, 20, 67, .08);
+    --text: #EDF3FA;
+    --muted: #A8B8CB;
+    --border: #2A3B52;
+    --surface: #121D2E;
+    --surface-soft: #18263A;
+    --shadow: 0 12px 34px rgba(0, 0, 0, .24);
     --font-body: "DM Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --radius-sm: 8px;
     --radius-md: 12px;
     --radius-lg: 18px;
     --radius-xl: 22px;
-    --shadow-soft: 0 4px 16px rgba(39, 20, 67, .06);
-    --shadow-card: 0 10px 28px rgba(39, 20, 67, .09);
-    --shadow-modal: 0 28px 80px rgba(39, 20, 67, .22);
+    --shadow-soft: 0 4px 16px rgba(0, 0, 0, .20);
+    --shadow-card: 0 10px 28px rgba(0, 0, 0, .24);
+    --shadow-modal: 0 28px 80px rgba(0, 0, 0, .48);
   }
 }
