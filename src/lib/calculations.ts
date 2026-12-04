@@ -244,6 +244,23 @@ export function calculatePersonalCardCommitmentCents(
   return personalCommitmentCents;
 }
 
+/**
+ * Attribute a credit purchase to the month in which it belongs by the card's
+ * statement closing day: purchases on/before closing stay in the purchase month;
+ * purchases after closing belong to the following month's category totals.
+ */
+export function getCreditPurchaseCategoryMonth(purchaseDate: string, closingDay: number): string | undefined {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(purchaseDate) || !Number.isInteger(closingDay) || closingDay < 1 || closingDay > 31) {
+    return undefined;
+  }
+  const [year, month, day] = purchaseDate.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return undefined;
+  if (day <= closingDay) return purchaseDate.slice(0, 7);
+  const next = new Date(Date.UTC(year, month, 1));
+  return String(next.getUTCFullYear()).padStart(4, '0') + '-' + String(next.getUTCMonth() + 1).padStart(2, '0');
+}
+
 export function isExpenseInAccountingPeriod(date: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) && date.slice(0, 7) >= FINANCIAL_START_MONTH;
 }
