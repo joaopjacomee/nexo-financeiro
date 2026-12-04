@@ -164,6 +164,25 @@ export async function initializeDatabase() {
     });
   }
 
+  // Restore the vivid category palette for built-in categories that still use
+  // the muted colors from the navy/aqua theme. Custom category colors are untouched.
+  if (!(await db.settings.get('vividCategoryPaletteRestored'))) {
+    const mutedDefaultColors = new Set([
+      '#61C3AE', '#4CC38A', '#F07E81', '#8FB5C2', '#A8C9C1', '#D8A0A2',
+      '#6E9BAA', '#9CB7CF', '#75B8A8', '#C88D93', '#568C89', '#B7CED5',
+      '#D7A4A4', '#7EA8B8', '#A2B9C9', '#6CAFA0', '#C18E98', '#83C9B8',
+    ]);
+    await db.transaction('rw', db.categories, db.settings, async () => {
+      for (let index = 0; index < defaultCategoryNames.length; index += 1) {
+        const category = await db.categories.get(`default-category-${index + 1}`);
+        if (category && mutedDefaultColors.has(category.color.toUpperCase())) {
+          await db.categories.update(category.id, { color: CATEGORY_PALETTE[index % CATEGORY_PALETTE.length] });
+        }
+      }
+      await db.settings.put({ key: 'vividCategoryPaletteRestored', value: true });
+    });
+  }
+
   const accountCount = await db.accounts.count();
   if (accountCount === 0) {
     await db.accounts.bulkPut([

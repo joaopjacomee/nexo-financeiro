@@ -1,21 +1,21 @@
-/** Colors for category dots, report charts and dashboard legends on the Nexo dark theme. */
+/** Distinct, vivid colors for category dots, legends and charts. */
 export const CATEGORY_PALETTE = [
-  '#61C3AE',
-  '#4CC38A',
-  '#F07E81',
-  '#8FB5C2',
-  '#A8C9C1',
-  '#D8A0A2',
-  '#6E9BAA',
-  '#9CB7CF',
-  '#75B8A8',
-  '#C88D93',
-  '#568C89',
-  '#B7CED5',
-  '#D7A4A4',
-  '#7EA8B8',
-  '#A2B9C9',
-  '#6CAFA0',
-  '#C18E98',
-  '#83C9B8',
+  '#0F9D75', // emerald
+  '#0EA5E9', // sky
+  '#D9468A', // pink
+  '#E69A22', // amber
+  '#64748B', // slate
+  '#8B5CF6', // violet
+  '#2563EB', // blue
+  '#C026D3', // fuchsia
+  '#0D9488', // teal
+  '#EA5808', // orange
+  '#A16207', // brown
+  '#65A30D', // lime
+  '#E11D48', // rose
+  '#7C3AED', // purple
+  '#DC2626', // red
+  '#475569', // blue gray
+  '#0891B2', // cyan
+  '#CA8A04', // gold
 ] as const;
