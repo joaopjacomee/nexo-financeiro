@@ -183,6 +183,25 @@ export async function initializeDatabase() {
     });
   }
 
+  // Refresh built-in category colors with a brighter, more distinct palette.
+  // Only known previous default colors are changed; custom colors are preserved.
+  if (!(await db.settings.get('vibrantCategoryPaletteV2Restored'))) {
+    const previousVibrantColors = new Set([
+      '#0F9D75', '#0EA5E9', '#D9468A', '#E69A22', '#64748B', '#8B5CF6',
+      '#2563EB', '#C026D3', '#0D9488', '#EA5808', '#A16207', '#65A30D',
+      '#E11D48', '#7C3AED', '#DC2626', '#475569', '#0891B2', '#CA8A04',
+    ]);
+    await db.transaction('rw', db.categories, db.settings, async () => {
+      for (let index = 0; index < defaultCategoryNames.length; index += 1) {
+        const category = await db.categories.get(`default-category-${index + 1}`);
+        if (category && previousVibrantColors.has(category.color.toUpperCase())) {
+          await db.categories.update(category.id, { color: CATEGORY_PALETTE[index % CATEGORY_PALETTE.length] });
+        }
+      }
+      await db.settings.put({ key: 'vibrantCategoryPaletteV2Restored', value: true });
+    });
+  }
+
   const accountCount = await db.accounts.count();
   if (accountCount === 0) {
     await db.accounts.bulkPut([

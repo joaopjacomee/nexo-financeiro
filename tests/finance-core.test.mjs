@@ -5,6 +5,7 @@ import {
   calculateAvailableCardLimit,
   calculatePersonalCardCommitmentCents,
   calculatePersonalExpenseShareCents,
+  calculatePersonalInstallmentSharesCents,
   calculateUnpaidCardCommitmentCents,
   shouldHideDebtorPurchaseFromMovements,
   shouldHideDebtorInstallmentFromExpenses,
@@ -23,7 +24,6 @@ import {
   isMonthInAccountingPeriod,
   isExpenseInAccountingPeriod,
   isTransactionVisibleByDate,
-  getCreditPurchaseCategoryMonth,
 } from '../.tmp-tests/calculations.js';
 
 test('divisão de compra em seis parcelas preserva o total', () => {
@@ -156,20 +156,26 @@ test('gasto por categoria considera somente a parte pessoal de compras divididas
   assert.equal(calculatePersonalExpenseShareCents(0, [1000]), 0);
 });
 
-test('compras no crédito entram na categoria no mês da compra, independentemente do pagamento da fatura', () => {
-  // Mesmo que a fatura seja paga em dezembro, a compra feita em novembro pertence a novembro.
-  assert.equal(getCreditPurchaseCategoryMonth('2026-11-01'), '2026-11');
-  assert.equal(getCreditPurchaseCategoryMonth('2026-11-15'), '2026-11');
-  assert.equal(getCreditPurchaseCategoryMonth('2026-11-30'), '2026-11');
+test('parcelas de crédito entram nas categorias por mês e descontam a parte dos devedores', () => {
+  const personalShares = calculatePersonalInstallmentSharesCents(
+    [4000, 3000, 3000],
+    10000,
+    [2500],
+  );
+  assert.deepEqual(personalShares, [3000, 2250, 2250]);
+  assert.equal(personalShares.reduce((sum, amount) => sum + amount, 0), 7500);
 
-  // A compra feita em dezembro permanece em dezembro, mesmo após o fechamento do cartão.
-  assert.equal(getCreditPurchaseCategoryMonth('2026-12-06'), '2026-12');
-  assert.equal(getCreditPurchaseCategoryMonth('2026-12-31'), '2026-12');
-  assert.equal(getCreditPurchaseCategoryMonth('2027-01-02'), '2027-01');
+  // A distribuição de centavos preserva exatamente a parte pessoal no parcelamento.
+  const splitShares = calculatePersonalInstallmentSharesCents(
+    [3334, 3333, 3333],
+    10000,
+    [3333],
+  );
+  assert.deepEqual(splitShares, [2223, 2222, 2222]);
+  assert.equal(splitShares.reduce((sum, amount) => sum + amount, 0), 6667);
 
-  // Datas inválidas não são atribuídas a uma categoria.
-  assert.equal(getCreditPurchaseCategoryMonth('2026-02-30'), undefined);
-  assert.equal(getCreditPurchaseCategoryMonth('invalid'), undefined);
+  assert.deepEqual(calculatePersonalInstallmentSharesCents([5000, 5000], 10000, []), [5000, 5000]);
+  assert.deepEqual(calculatePersonalInstallmentSharesCents([5000, 5000], 10000, [10000]), [0, 0]);
 });
 
 test('despesas de preparação anteriores a dezembro de 2026 não entram no período financeiro', () => {

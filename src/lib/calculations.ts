@@ -31,6 +31,48 @@ export function calculatePersonalExpenseShareCents(totalCents: number, debtorAmo
   return totalCents - allocatedCents;
 }
 
+/**
+ * Distributes only the owner's share of a credit purchase across its installments.
+ * Largest-remainder allocation keeps the total personal amount exact to the cent.
+ */
+export function calculatePersonalInstallmentSharesCents(
+  installmentAmountsCents: readonly number[],
+  purchaseTotalCents: number,
+  debtorAmountsCents: readonly number[],
+): number[] {
+  const zeroes = installmentAmountsCents.map(() => 0);
+  if (!Number.isSafeInteger(purchaseTotalCents) || purchaseTotalCents <= 0) return zeroes;
+
+  const personalPurchaseCents = calculatePersonalExpenseShareCents(purchaseTotalCents, debtorAmountsCents);
+  const validAmounts = installmentAmountsCents.map((amount) =>
+    Number.isSafeInteger(amount) && amount > 0 ? amount : 0
+  );
+  const installmentsTotalCents = validAmounts.reduce((sum, amount) => sum + amount, 0);
+  if (!Number.isSafeInteger(installmentsTotalCents) || installmentsTotalCents <= 0) return zeroes;
+
+  const targetPersonalCents = Math.min(
+    installmentsTotalCents,
+    Math.max(0, Math.round(installmentsTotalCents * personalPurchaseCents / purchaseTotalCents)),
+  );
+  const allocations = validAmounts.map((amountCents, index) => {
+    const exactShare = amountCents * personalPurchaseCents / purchaseTotalCents;
+    const allocatedCents = Math.min(amountCents, Math.floor(exactShare));
+    return { index, amountCents, allocatedCents, remainder: exactShare - allocatedCents };
+  });
+
+  let remainingCents = targetPersonalCents - allocations.reduce((sum, item) => sum + item.allocatedCents, 0);
+  const byRemainder = [...allocations]
+    .filter((item) => item.allocatedCents < item.amountCents)
+    .sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+  for (const item of byRemainder) {
+    if (remainingCents <= 0) break;
+    item.allocatedCents += 1;
+    remainingCents -= 1;
+  }
+
+  return allocations.sort((a, b) => a.index - b.index).map((item) => item.allocatedCents);
+}
+
 /** Hide high-value purchases linked to debtors from the general movements list. */
 export function shouldHideDebtorPurchaseFromMovements(totalCents: number, hasDebtorLink: boolean): boolean {
   return hasDebtorLink && totalCents > 100_000;
@@ -252,19 +294,6 @@ export function calculatePersonalCardCommitmentCents(
   }
 
   return personalCommitmentCents;
-}
-
-/**
- * Credit purchases belong to the calendar month in which the purchase was made.
- * The invoice payment date and the card's closing/due days do not move the
- * category expense into another month.
- */
-export function getCreditPurchaseCategoryMonth(purchaseDate: string): string | undefined {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(purchaseDate)) return undefined;
-  const [year, month, day] = purchaseDate.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return undefined;
-  return purchaseDate.slice(0, 7);
 }
 
 export function isExpenseInAccountingPeriod(date: string): boolean {

@@ -1,21 +1,21 @@
-/** Distinct, vivid colors for category dots, legends and charts. */
+/** Vivid, high-contrast colors for category dots, legends and charts on the dark theme. */
 export const CATEGORY_PALETTE = [
-  '#0F9D75', // emerald
-  '#0EA5E9', // sky
-  '#D9468A', // pink
-  '#E69A22', // amber
-  '#64748B', // slate
-  '#8B5CF6', // violet
-  '#2563EB', // blue
-  '#C026D3', // fuchsia
-  '#0D9488', // teal
-  '#EA5808', // orange
-  '#A16207', // brown
-  '#65A30D', // lime
-  '#E11D48', // rose
-  '#7C3AED', // purple
-  '#DC2626', // red
-  '#475569', // blue gray
-  '#0891B2', // cyan
-  '#CA8A04', // gold
+  '#FF6B6B', // coral
+  '#B388FF', // violet
+  '#FF80AB', // pink
+  '#FFD54F', // amber
+  '#4FC3F7', // sky
+  '#CE93D8', // lilac
+  '#64B5F6', // blue
+  '#EA80FC', // fuchsia
+  '#69F0AE', // green
+  '#FFAB40', // orange
+  '#FF8A65', // deep coral
+  '#B2FF59', // lime
+  '#F48FB1', // rose
+  '#9FA8DA', // indigo
+  '#4DB6AC', // teal
+  '#80DEEA', // cyan
+  '#DCE775', // chartreuse
+  '#81C784', // leaf
 ] as const;
