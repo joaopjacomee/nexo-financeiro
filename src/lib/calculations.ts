@@ -79,7 +79,7 @@ export function calculatePersonalInstallmentSharesCents(
  * month in which the expense was made, even when the first invoice is paid later.
  */
 export function getCreditInstallmentCategoryMonth(purchaseDate: string, installmentNumber: number): string | undefined {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(purchaseDate) || !Number.isInteger(installmentNumber) || installmentNumber < 1) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(purchaseDate) || !Number.isInteger(installmentNumber) || installmentNumber < 1) {
     return undefined;
   }
   const [year, month, day] = purchaseDate.split('-').map(Number);
