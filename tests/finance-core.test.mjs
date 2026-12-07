@@ -6,6 +6,7 @@ import {
   calculatePersonalCardCommitmentCents,
   calculatePersonalExpenseShareCents,
   calculatePersonalInstallmentSharesCents,
+  getCreditInstallmentCategoryMonth,
   calculateUnpaidCardCommitmentCents,
   shouldHideDebtorPurchaseFromMovements,
   shouldHideDebtorInstallmentFromExpenses,
@@ -176,6 +177,22 @@ test('parcelas de crédito entram nas categorias por mês e descontam a parte do
 
   assert.deepEqual(calculatePersonalInstallmentSharesCents([5000, 5000], 10000, []), [5000, 5000]);
   assert.deepEqual(calculatePersonalInstallmentSharesCents([5000, 5000], 10000, [10000]), [0, 0]);
+});
+
+test('parcelas de crédito seguem a competência do mês da compra, não o vencimento da fatura', () => {
+  // Uma compra de novembro cuja primeira fatura vence em dezembro continua em novembro.
+  assert.equal(getCreditInstallmentCategoryMonth('2026-11-15', 1), '2026-11');
+  assert.equal(getCreditInstallmentCategoryMonth('2026-11-15', 2), '2026-12');
+  assert.equal(getCreditInstallmentCategoryMonth('2026-11-15', 3), '2027-01');
+
+  // A sequência avança corretamente ao atravessar o ano.
+  assert.equal(getCreditInstallmentCategoryMonth('2026-12-20', 1), '2026-12');
+  assert.equal(getCreditInstallmentCategoryMonth('2026-12-20', 2), '2027-01');
+  assert.equal(getCreditInstallmentCategoryMonth('2026-12-20', 3), '2027-02');
+
+  assert.equal(getCreditInstallmentCategoryMonth('2026-02-30', 1), undefined);
+  assert.equal(getCreditInstallmentCategoryMonth('2026-11-15', 0), undefined);
+  assert.equal(getCreditInstallmentCategoryMonth('2026-11-15', 1.5), undefined);
 });
 
 test('despesas de preparação anteriores a dezembro de 2026 não entram no período financeiro', () => {

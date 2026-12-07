@@ -53,10 +53,21 @@ export function DebtorsPage({ data, showValues, revision, act }: CommonProps) {
     group.debts.push(metric); group.originalCents += metric.debtor.originalCents; group.receivedCents += metric.receivedCents; group.remainingCents += metric.remainingCents;
     groups.set(key, group); return groups;
   }, new Map<string, { key: string; person: string; debts: typeof metrics; originalCents: number; receivedCents: number; remainingCents: number }>());
-  if (!peopleByKey.has('familia')) peopleByKey.set('familia', { key: 'familia', person: 'Família', debts: [], originalCents: 0, receivedCents: 0, remainingCents: 0 });
-  const people = Array.from(peopleByKey.values()).sort((a, b) => a.person.localeCompare(b.person, 'pt-BR'));
+  const allPeople = Array.from(peopleByKey.values());
+  const people = allPeople.map((person) => {
+    const openDebts = person.debts.filter((debt) => debt.remainingCents > 0);
+    return {
+      ...person,
+      debts: openDebts,
+      originalCents: openDebts.reduce((sum, debt) => sum + debt.debtor.originalCents, 0),
+      receivedCents: openDebts.reduce((sum, debt) => sum + debt.receivedCents, 0),
+      remainingCents: openDebts.reduce((sum, debt) => sum + debt.remainingCents, 0),
+    };
+  }).filter((person) => person.remainingCents > 0)
+    .sort((a, b) => a.person.localeCompare(b.person, 'pt-BR'));
   const outstanding = people.reduce((sum, person) => sum + person.remainingCents, 0);
-  const received = people.reduce((sum, person) => sum + person.receivedCents, 0);
+  // Keep the lifetime received total, including debts hidden after full settlement.
+  const received = metrics.reduce((sum, metric) => sum + metric.receivedCents, 0);
   return <>
     <PageHeading eyebrow="VALORES A RECEBER" title="Devedores" description="Cada pessoa aparece uma vez, com suas dívidas detalhadas e o total pendente." action={<Button onClick={() => setModal('new')}><Plus size={16}/> Adicionar dívida</Button>}/>
     <div className="stat-grid stat-grid-three"><StatCard label="Total a receber" value={money(outstanding)} icon={HandCoins} hidden={!showValues}/><StatCard label="Já recebido" value={money(received)} icon={ArrowDownLeft} tone="green" hidden={!showValues}/><StatCard label="Pessoas com saldo" value={String(people.filter((person) => person.remainingCents > 0).length)} icon={Activity}/></div>

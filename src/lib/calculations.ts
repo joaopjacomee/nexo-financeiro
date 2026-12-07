@@ -73,6 +73,24 @@ export function calculatePersonalInstallmentSharesCents(
   return allocations.sort((a, b) => a.index - b.index).map((item) => item.allocatedCents);
 }
 
+/**
+ * Category month for a credit installment is anchored to the purchase month,
+ * not to the invoice due month. This keeps the first installment with the
+ * month in which the expense was made, even when the first invoice is paid later.
+ */
+export function getCreditInstallmentCategoryMonth(purchaseDate: string, installmentNumber: number): string | undefined {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(purchaseDate) || !Number.isInteger(installmentNumber) || installmentNumber < 1) {
+    return undefined;
+  }
+  const [year, month, day] = purchaseDate.split('-').map(Number);
+  const purchaseDay = new Date(Date.UTC(year, month - 1, day));
+  if (purchaseDay.getUTCFullYear() !== year || purchaseDay.getUTCMonth() !== month - 1 || purchaseDay.getUTCDate() !== day) {
+    return undefined;
+  }
+  const categoryMonth = new Date(Date.UTC(year, month - 1 + installmentNumber - 1, 1));
+  return categoryMonth.toISOString().slice(0, 7);
+}
+
 /** Hide high-value purchases linked to debtors from the general movements list. */
 export function shouldHideDebtorPurchaseFromMovements(totalCents: number, hasDebtorLink: boolean): boolean {
   return hasDebtorLink && totalCents > 100_000;

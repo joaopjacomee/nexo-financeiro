@@ -1,6 +1,6 @@
 import type { Account, Card, Debtor, Installment, Reserve, ReserveMovement, Transaction } from '../types';
 import { db } from './db';
-import { calculateAvailableCardLimit, calculateFreeCashCents, calculateMonthlyFreeCents, calculatePersonalCardCommitmentCents, calculatePersonalExpenseShareCents, calculatePersonalInstallmentSharesCents, calculateReserveAccountImpactCents, calculateUnpaidCardCommitmentCents, FINANCIAL_START_MONTH, isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses } from './calculations';
+import { calculateAvailableCardLimit, calculateFreeCashCents, calculateMonthlyFreeCents, calculatePersonalCardCommitmentCents, calculatePersonalExpenseShareCents, calculatePersonalInstallmentSharesCents, calculateReserveAccountImpactCents, getCreditInstallmentCategoryMonth, calculateUnpaidCardCommitmentCents, FINANCIAL_START_MONTH, isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses } from './calculations';
 import { thisMonth, today } from './format';
 
 export interface AccountBalance { account: Account; balanceCents: number; }
@@ -187,17 +187,15 @@ export async function getCategorySpend(month: string) {
   }
 
   const creditByCategory = new Map<string, number>();
-  if (isMonthInAccountingPeriod(month)) {
-    for (const installment of installments) {
-      if (installment.dueMonth !== month) continue;
-      const purchase = purchaseById.get(installment.purchaseId);
-      if (!purchase?.categoryId || purchase.isFamilyDebt || purchase.isDebtorCredit) continue;
-      const debtorAmounts = sharedPurchaseAmountsById.get(purchase.id) ?? [];
-      if (shouldHideDebtorInstallmentFromExpenses(installment.amountCents, purchase.totalCents, debtorAmounts)) continue;
-      const personalAmount = personalInstallmentShares.get(installment.id) ?? 0;
-      if (personalAmount <= 0) continue;
-      creditByCategory.set(purchase.categoryId, (creditByCategory.get(purchase.categoryId) ?? 0) + personalAmount);
-    }
+  for (const installment of installments) {
+    const purchase = purchaseById.get(installment.purchaseId);
+    if (!purchase?.categoryId || purchase.isFamilyDebt || purchase.isDebtorCredit) continue;
+    if (getCreditInstallmentCategoryMonth(purchase.purchaseDate, installment.number) !== month) continue;
+    // Categories count only the owner's share; the debtor's part is not removed
+    // wholesale even when it crosses the separate R$ 100 expense-list threshold.
+    const personalAmount = personalInstallmentShares.get(installment.id) ?? 0;
+    if (personalAmount <= 0) continue;
+    creditByCategory.set(purchase.categoryId, (creditByCategory.get(purchase.categoryId) ?? 0) + personalAmount);
   }
 
   return categories.map((category) => {
