@@ -1,6 +1,6 @@
 import type { Account, Card, Debtor, Installment, Reserve, ReserveMovement, Transaction } from '../types';
 import { db } from './db';
-import { calculateAvailableCardLimit, calculateFreeCashCents, calculateMonthlyFreeCents, calculatePersonalCardCommitmentCents, calculatePersonalExpenseShareCents, calculatePersonalInstallmentSharesCents, calculateReserveAccountImpactCents, getCreditInstallmentCategoryMonth, calculateUnpaidCardCommitmentCents, FINANCIAL_START_MONTH, isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses } from './calculations';
+import { calculateAccountBalanceTotalCents, calculateAvailableCardLimit, calculateFreeCashCents, calculateMonthlyFreeCents, calculatePersonalCardCommitmentCents, calculatePersonalExpenseShareCents, calculatePersonalInstallmentSharesCents, calculateReserveAccountImpactCents, getCreditInstallmentCategoryMonth, calculateUnpaidCardCommitmentCents, FINANCIAL_START_MONTH, isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses } from './calculations';
 import { thisMonth, today } from './format';
 
 export interface AccountBalance { account: Account; balanceCents: number; }
@@ -39,6 +39,12 @@ export async function getAccountBalances(options: { includeReserveTransfers?: bo
     }
     return { account, balanceCents: balance };
   });
+}
+
+/** Sum of the current balances displayed in Accounts, excluding OUTROS. */
+export async function getTotalAccountBalanceCents(): Promise<number> {
+  const balances = await getAccountBalances({ includeReserveTransfers: true });
+  return calculateAccountBalanceTotalCents(balances);
 }
 
 export async function getCardMetrics(): Promise<CardMetrics[]> {

@@ -19,6 +19,7 @@ import {
   calculateReserveAccountImpactCents,
   calculateWishlistRemainingCents,
   calculateMonthlyFreeCents,
+  calculateAccountBalanceTotalCents,
   calculateReserveRemaining,
   splitInstallmentCents,
   FINANCIAL_START_MONTH,
@@ -48,6 +49,18 @@ test('saldo mensal desconta a parcela de cada mês e reservas líquidas', () => 
     reserveWithdrawalsCents: 0,
   });
   assert.equal(result, 130000);
+});
+
+test('saldo do mês soma os saldos atuais das contas, excluindo OUTROS', () => {
+  const total = calculateAccountBalanceTotalCents([
+    { account: { name: 'MercadoPago', institution: 'MercadoPago', type: 'payment' }, balanceCents: 125000 },
+    { account: { name: 'Inter', institution: 'Inter', type: 'checking' }, balanceCents: 75000 },
+    { account: { name: 'OUTROS', institution: 'OUTROS', type: 'other' }, balanceCents: 900000 },
+    { account: { name: 'Carteira alternativa', institution: 'Dinheiro', type: 'other' }, balanceCents: 40000 },
+    { account: { name: 'Conta corrente', institution: 'Outros', type: 'checking' }, balanceCents: 20000 },
+  ]);
+  assert.equal(total, 200000);
+  assert.equal(calculateAccountBalanceTotalCents([]), 0);
 });
 
 test('aporte reduz saldo livre sem transformar a reserva em despesa definitiva', () => {

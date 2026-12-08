@@ -91,6 +91,29 @@ export function getCreditInstallmentCategoryMonth(purchaseDate: string, installm
   return categoryMonth.toISOString().slice(0, 7);
 }
 
+/**
+ * Total of current bank/cash account balances for the monthly balance card.
+ * The OUTROS account/category is intentionally kept outside this total.
+ */
+export function calculateAccountBalanceTotalCents(
+  balances: readonly {
+    account: { name: string; institution: string; type: string };
+    balanceCents: number;
+  }[],
+): number {
+  const normalize = (value: string) => value.trim()
+    .normalize('NFD')
+    .replace(/[\\u0300-\\u036f]/g, '')
+    .toLocaleLowerCase('pt-BR');
+  return balances.reduce((total, item) => {
+    const isOutros = item.account.type === 'other'
+      || normalize(item.account.name) === 'outros'
+      || normalize(item.account.institution) === 'outros';
+    if (isOutros || !Number.isSafeInteger(item.balanceCents)) return total;
+    return total + item.balanceCents;
+  }, 0);
+}
+
 /** Hide high-value purchases linked to debtors from the general movements list. */
 export function shouldHideDebtorPurchaseFromMovements(totalCents: number, hasDebtorLink: boolean): boolean {
   return hasDebtorLink && totalCents > 100_000;

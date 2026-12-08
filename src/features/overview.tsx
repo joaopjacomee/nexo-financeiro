@@ -11,7 +11,7 @@ import { db, initializeDatabase } from '../lib/db';
 import { dateBR, daysInMonth, firstUsageMonth, fromCents, makeId, money, monthBR, today, toCents } from '../lib/format';
 import { isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses, shouldHideDebtorPurchaseFromMovements } from '../lib/calculations';
 import {
-  getAccountBalances, getCardMetrics, getCategorySpend, getDebtorMetrics, getInstallmentsForMonth,
+  getAccountBalances, getCardMetrics, getCategorySpend, getDebtorMetrics, getInstallmentsForMonth, getTotalAccountBalanceCents,
   getMonthSummary, getPatrimony, getReserveBalances,
 } from '../lib/finance';
 import type {
@@ -39,14 +39,16 @@ import { Button, EmptyState, MoneyInput, MonthSelector, PageHeading, Panel, Pane
 export function Dashboard({ data, month, setMonth, showValues, revision, navigate, onNewTransaction, privateSectionsUnlocked = false }: CommonProps & { navigate: (key: PageKey) => void; onNewTransaction: () => void }) {
   const [summary, setSummary] = useState<Awaited<ReturnType<typeof getMonthSummary>> | null>(null);
   const [categorySpend, setCategorySpend] = useState<Awaited<ReturnType<typeof getCategorySpend>>>([]);
+  const [accountBalanceCents, setAccountBalanceCents] = useState(0);
   const [recent, setRecent] = useState<Transaction[]>([]);
   useEffect(() => {
     let active = true;
-    Promise.all([getMonthSummary(month), getCategorySpend(month), db.transactions.orderBy('date').reverse().toArray(), db.debtorPayments.toArray()])
-      .then(([monthSummary, categoryRows, transactions, debtorPayments]) => {
+    Promise.all([getMonthSummary(month), getCategorySpend(month), db.transactions.orderBy('date').reverse().toArray(), db.debtorPayments.toArray(), getTotalAccountBalanceCents()])
+      .then(([monthSummary, categoryRows, transactions, debtorPayments, totalAccountBalanceCents]) => {
         if (!active) return;
         setSummary(monthSummary);
         setCategorySpend(categoryRows);
+        setAccountBalanceCents(totalAccountBalanceCents);
         const restrictedTransactionIds = new Set([
           ...data.debtors.map((debtor) => debtor.linkedTransactionId).filter((id): id is string => Boolean(id)),
           ...debtorPayments.map((payment) => payment.linkedTransactionId).filter((id): id is string => Boolean(id)),
@@ -68,7 +70,7 @@ export function Dashboard({ data, month, setMonth, showValues, revision, navigat
     <div className="stat-grid stat-grid-three">
       <StatCard label="Receitas" value={money(summary?.incomeCents ?? 0)} icon={ArrowDownLeft} tone="green" hidden={!showValues}/>
       <StatCard label="Despesas e parcelas" value={money(expenses)} icon={ArrowUpRight} tone="pink" hidden={!showValues}/>
-      <StatCard label="Saldo previsto do mês" value={money(summary?.freeCents ?? 0)} icon={Wallet} tone="lavender" hidden={!showValues}/>
+      <StatCard label="Saldo do mês" value={money(accountBalanceCents)} icon={Wallet} tone="lavender" hidden={!showValues}/>
     </div>
     <FinancialAlerts data={data} month={month} revision={revision} showValues={showValues}/>
     {!isMonthInAccountingPeriod(month) && <div className="info-note"><CircleHelp size={17}/><span>O acompanhamento de caixa e faturas começa em dezembro de 2026. No gráfico de categorias, porém, a primeira parcela de uma compra no crédito aparece no mês da compra e as seguintes nos meses subsequentes, mesmo que a primeira fatura vença depois.</span></div>}
