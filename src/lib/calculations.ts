@@ -103,7 +103,7 @@ export function calculateAccountBalanceTotalCents(
 ): number {
   const normalize = (value: string) => value.trim()
     .normalize('NFD')
-    .replace(/[\\u0300-\\u036f]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLocaleLowerCase('pt-BR');
   return balances.reduce((total, item) => {
     const isOutros = item.account.type === 'other'
