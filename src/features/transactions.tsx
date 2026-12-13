@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { db, initializeDatabase } from '../lib/db';
 import { dateBR, daysInMonth, firstUsageMonth, fromCents, makeId, money, monthBR, today, toCents } from '../lib/format';
-import { calculatePersonalExpenseShareCents, getCreditInstallmentCategoryMonth, isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses, shouldHideDebtorPurchaseFromMovements } from '../lib/calculations';
+import { calculatePersonalExpenseShareCents, isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses, shouldHideDebtorPurchaseFromMovements } from '../lib/calculations';
 import {
   getAccountBalances, getCardMetrics, getCategorySpend, getDebtorMetrics, getInstallmentsForMonth,
   getMonthSummary, getPatrimony, getReserveBalances,
@@ -82,8 +82,6 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
   const [editingPurchase, setEditingPurchase] = useState<Purchase | null>(null);
   const [showTeteGroup, setShowTeteGroup] = useState(false);
   const [showTeteUngrouped, setShowTeteUngrouped] = useState(false);
-  const [allInstallments, setAllInstallments] = useState<Installment[]>([]);
-  const [loadingTeteGroup, setLoadingTeteGroup] = useState(false);
   useEffect(() => {
     if (!openNewRequested) return;
     setEditing(null);
@@ -116,16 +114,6 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
     });
     return () => { active = false; };
   }, [revision]);
-  useEffect(() => {
-    if (!showTeteGroup) return;
-    let active = true;
-    setLoadingTeteGroup(true);
-    db.installments.toArray()
-      .then((rows) => { if (active) setAllInstallments(rows); })
-      .catch((error) => console.error('Não foi possível carregar o agrupamento da Teté.', error))
-      .finally(() => { if (active) setLoadingTeteGroup(false); });
-    return () => { active = false; };
-  }, [showTeteGroup, revision]);
   const debtorRelatedTransactionIds = new Set([
     ...data.debtors.map((debtor) => debtor.linkedTransactionId).filter((id): id is string => Boolean(id)),
     ...debtorPaymentTransactionIds,
@@ -264,26 +252,31 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
       ? !purchase.isFamilyDebt && !shouldHideDebtorPurchaseFromMovements(purchase.totalCents, hasDebtorLink)
       : !purchase.isDebtorCredit && !purchase.isFamilyDebt && personalShareCents > 0;
   });
-  const tetePurchaseIds = new Set(tetePurchases.map((purchase) => purchase.id));
-  const teteInstallments = allInstallments.filter((installment) => {
-    if (!tetePurchaseIds.has(installment.purchaseId)) return false;
-    const purchase = tetePurchases.find((entry) => entry.id === installment.purchaseId);
-    if (!purchase) return false;
-    const linkedDebtors = privateSectionsUnlocked ? data.debtors.filter((debtor) => debtor.sharedPurchaseId === purchase.id) : [];
-    const personalShareCents = calculatePersonalExpenseShareCents(purchase.totalCents, linkedDebtors.map((debtor) => debtor.originalCents));
-    return privateSectionsUnlocked
-      ? !shouldHideDebtorInstallmentFromExpenses(installment.amountCents, purchase.totalCents, linkedDebtors.map((debtor) => debtor.originalCents))
-      : !purchase.isDebtorCredit && !purchase.isFamilyDebt && personalShareCents > 0;
-  });
+  // Histórico por compra: cada compra parcelada aparece uma única vez, pelo valor integral e pela data real.
+  // As parcelas continuam sendo usadas nas telas de movimentações e nos cálculos mensais do NEXO.
   const teteRows = [
-    ...teteTransactions.filter((item) => item.type === 'expense' && item.status !== 'cancelled').map((item) => ({ kind: 'transaction' as const, id: item.id, item, description: item.description, amountCents: item.amountCents, date: item.date, monthKey: item.date.slice(0, 7), createdAt: item.createdAt })),
-    ...teteInstallments.map((item) => {
-      const purchase = tetePurchases.find((entry) => entry.id === item.purchaseId)!;
-      // Follow the NEXO accounting month for credit installments, not the card invoice due month.
-      // The displayed date remains the actual purchase date, not the repeated card due date.
-      const monthKey = getCreditInstallmentCategoryMonth(purchase.purchaseDate, item.number) ?? purchase.purchaseDate.slice(0, 7);
-      return { kind: 'installment' as const, id: item.id, item, purchase, description: purchase.description, amountCents: item.amountCents, date: purchase.purchaseDate, monthKey, createdAt: purchase.createdAt };
-    }),
+    ...teteTransactions
+      .filter((item) => item.type === 'expense' && item.status !== 'cancelled')
+      .map((item) => ({
+        kind: 'transaction' as const,
+        id: item.id,
+        item,
+        description: item.description,
+        amountCents: item.amountCents,
+        date: item.date,
+        monthKey: item.date.slice(0, 7),
+        createdAt: item.createdAt,
+      })),
+    ...tetePurchases.map((purchase) => ({
+      kind: 'purchase' as const,
+      id: purchase.id,
+      purchase,
+      description: purchase.description,
+      amountCents: purchase.totalCents,
+      date: purchase.purchaseDate,
+      monthKey: purchase.purchaseDate.slice(0, 7),
+      createdAt: purchase.createdAt,
+    })),
   ].sort((a, b) => b.monthKey.localeCompare(a.monthKey) || b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
   const teteTotals = teteDescriptionNames.map((group) => ({
     ...group,
@@ -302,7 +295,7 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
   });
   const formatTeteMonth = (monthKey: string) => new Date(`${monthKey}-02T12:00:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
   if (showTeteGroup && privateSectionsUnlocked) return <>
-    <PageHeading eyebrow="AGRUPAMENTO DE MOVIMENTAÇÕES" title="Gastos da Teté" description="Todos os lançamentos de Teté - merenda e Teté - café da manhã, independentemente do mês selecionado." action={<Button variant="secondary" onClick={() => setShowTeteGroup(false)}><ChevronLeft size={16}/> Voltar às movimentações</Button>}/>
+    <PageHeading eyebrow="AGRUPAMENTO DE MOVIMENTAÇÕES" title="Gastos da Teté" description="Compras e despesas de Teté - merenda e Teté - café da manhã, organizadas pelo mês e dia em que aconteceram. Cada compra parcelada aparece uma única vez pelo valor total." action={<Button variant="secondary" onClick={() => setShowTeteGroup(false)}><ChevronLeft size={16}/> Voltar às movimentações</Button>}/>
     <div className="movement-totals">
       <div className="movement-total expense"><span>Total de todos os meses · {teteRows.length} lançamentos</span><strong>{showValues ? money(teteGrandTotalCents) : '••••'}</strong></div>
     </div>
@@ -316,10 +309,10 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
       {!teteMonthlyGroups.length && <TableEmpty text="Nenhum lançamento encontrado com esses dois nomes."/>}
     </div>
     <Panel>
-      <div className="panel-header"><div><h3>Detalhamento do agrupamento</h3><p>Os lançamentos e os totais são separados por mês. Você pode abrir cada registro individualmente.</p></div><Button variant="secondary" size="small" onClick={() => setShowTeteUngrouped((value) => !value)}>{showTeteUngrouped ? 'Agrupar novamente' : 'Desagrupar lançamentos'}</Button></div>
-      {loadingTeteGroup ? <TableEmpty text="Carregando todos os lançamentos..."/> : showTeteUngrouped ? <div className="table-scroll"><table><thead><tr><th>MÊS</th><th>DESCRIÇÃO</th><th>CATEGORIA</th><th>CONTA / MEIO</th><th>DATA</th><th>VALOR</th><th>AÇÕES</th></tr></thead><tbody>
+      <div className="panel-header"><div><h3>Detalhamento do agrupamento</h3><p>Cada compra é contada uma vez, no mês em que ocorreu. Você pode abrir os registros individuais.</p></div><Button variant="secondary" size="small" onClick={() => setShowTeteUngrouped((value) => !value)}>{showTeteUngrouped ? 'Agrupar novamente' : 'Desagrupar lançamentos'}</Button></div>
+      {showTeteUngrouped ? <div className="table-scroll"><table><thead><tr><th>MÊS</th><th>DESCRIÇÃO</th><th>CATEGORIA</th><th>CONTA / MEIO</th><th>DATA</th><th>VALOR</th><th>AÇÕES</th></tr></thead><tbody>
         {teteRows.map((row) => {
-          const purchase = row.kind === 'installment' ? row.purchase : undefined;
+          const purchase = row.kind === 'purchase' ? row.purchase : undefined;
           const transaction = row.kind === 'transaction' ? row.item : undefined;
           const card = purchase ? data.cards.find((entry) => entry.id === purchase.cardId) : undefined;
           const categoryId = transaction?.categoryId ?? purchase?.categoryId;
@@ -331,7 +324,7 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
             : transaction?.paymentMode === 'other' ? 'Outro' : '';
           return <tr key={`${row.kind}-${row.id}`}>
             <td>{formatTeteMonth(row.monthKey)}</td>
-            <td><div className="table-title"><span className="tx-type-icon expense">{purchase ? <CreditCard size={14}/> : <ArrowUpRight size={14}/>}</span><div><strong>{row.description}</strong>{row.kind === 'installment' ? <small className="subline">Parcela {row.item.number}/{row.item.count}</small> : transaction?.notes && <small>{transaction.notes}</small>}</div></div></td>
+            <td><div className="table-title"><span className="tx-type-icon expense">{purchase ? <CreditCard size={14}/> : <ArrowUpRight size={14}/>}</span><div><strong>{row.description}</strong>{purchase ? <small className="subline">Compra no crédito · {purchase.installmentsCount}x</small> : transaction?.notes && <small>{transaction.notes}</small>}</div></div></td>
             <td>{data.categories.find((category) => category.id === categoryId)?.name ?? '—'}</td>
             <td>{purchase ? card?.name ?? 'Cartão' : transaction?.paymentMode === 'reserve-plans' ? (data.reserves.find((reserve) => reserve.id === transaction.reserveId)?.name ?? 'Reserva') : accountName(transaction?.accountId)}<small className="subline">{purchase ? 'Cartão de crédito' : paymentLabel}</small></td>
             <td>{dateBR(row.date)}</td>
@@ -376,7 +369,7 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
         <button type="button" className={`movement-type-tab income ${movementTab === 'income' ? 'active' : ''}`} aria-pressed={movementTab === 'income'} onClick={() => setMovementTab('income')}>
           <span className="movement-tab-icon"><ArrowDownLeft size={16}/></span><span className="movement-tab-copy"><strong>Entradas</strong><small>{incomeRows.length} movimentações</small></span>
         </button>
-      </div><div className="table-scroll"><table><thead><tr><th>DESCRIÇÃO</th><th>CATEGORIA</th><th>CONTA / MEIO</th><th>DATA</th><th>CLASSIFICAÇÃO</th><th>VALOR</th><th>AÇÕES</th></tr></thead><tbody>{movementRowsForDisplay.map((row) => row.kind === 'tete-group' ? (() => <tr key="tete-group"><td><div className="table-title"><span className="tx-type-icon expense"><Users size={14}/></span><div><strong>Gastos da Teté</strong><small>{row.count} lançamentos de merenda e café da manhã agrupados</small></div></div></td><td>—</td><td>Várias contas</td><td>{dateBR(row.date)}</td><td><span className="status-pill">Agrupado</span></td><td className="negative">{showValues ? money(row.amountCents) : '••••'}</td><td>{privateSectionsUnlocked && <div className="row-actions"><button className="icon-button mini" title="Ver detalhes do agrupamento" aria-label="Ver detalhes do agrupamento" onClick={() => { setShowTeteUngrouped(false); setLoadingTeteGroup(true); setShowTeteGroup(true); }}><Eye size={14}/></button></div>}</td></tr>)() : row.kind === 'transaction' ? (() => { const item = row.item; const sharedDebtors = privateSectionsUnlocked ? data.debtors.filter((debtor) => debtor.sharedExpenseId === item.id) : []; return <tr key={item.id}><td><div className="table-title"><span className={`tx-type-icon ${item.type}`}>{item.type === 'income' ? <ArrowDownLeft size={14}/> : <ArrowUpRight size={14}/>}</span><div><strong>{item.description}</strong>{item.notes && <small>{item.notes}</small>}{sharedDebtors.length > 0 && <div className="movement-split-info"><span className="split-badge"><Users size={12}/> Conta dividida</span><small>Com {sharedDebtors.map((debtor) => debtor.person).join(', ')}</small></div>}{(item.tags ?? []).length > 0 && <div className="movement-tags">{item.tags!.map((tag) => <span className="tag-chip" key={tag}><Tag size={10}/>{tag}</span>)}</div>}</div></div></td><td>{item.type === 'income' ? '—' : data.categories.find((cat) => cat.id === item.categoryId)?.name ?? '—'}</td><td>{item.paymentMode === 'reserve-plans' ? 'Reserva' : accountName(item.accountId)} <small className="subline">{item.paymentMode === 'reserve-plans' ? (data.reserves.find((reserve) => reserve.id === item.reserveId)?.name ?? 'Reserva selecionada') : item.paymentMode === 'pix' ? 'Pix' : item.paymentMode === 'cash' ? 'Dinheiro' : item.paymentMode === 'card-debit' ? 'Cartão débito' : item.paymentMode === 'card-credit' ? 'Cartão de crédito' : 'Outro'}</small></td><td>{dateBR(item.date)}</td><td>{item.type === 'income' ? <span className="status-pill status-received">Receita</span> : <span className="status-pill">{item.expenseClass ?? 'Essencial'}</span>}</td><td className={item.type === 'income' ? 'positive' : 'negative'}>{showValues ? money(item.amountCents) : '••••'}</td><td><div className="row-actions"><button className="icon-button mini" title={item.type === 'expense' ? 'Editar despesa' : 'Editar receita'} aria-label={item.type === 'expense' ? 'Editar despesa' : 'Editar receita'} onClick={() => { setEditing(item); setCopying(null); setModal(true); }}><Pencil size={14}/></button><button className="icon-button mini" title="Copiar movimentação" aria-label="Copiar movimentação" onClick={() => { setEditing(null); setCopying(item); setCopyingPurchase(null); setModal(true); }}><Copy size={14}/></button><button className="icon-button mini danger-icon" title="Excluir" onClick={() => { void act(() => deleteTransaction(item.id)); }}><Trash2 size={14}/></button></div></td></tr>; })() : (() => { const installment = row.item; const purchase = data.purchases.find((entry) => entry.id === installment.purchaseId); const card = data.cards.find((entry) => entry.id === installment.cardId); const sharedDebtors = privateSectionsUnlocked && purchase ? data.debtors.filter((debtor) => debtor.sharedPurchaseId === purchase.id) : []; return <tr key={`installment-${installment.id}`}><td><div className="table-title"><span className="tx-type-icon expense"><CreditCard size={14}/></span><div><strong>{purchase?.description ?? 'Compra parcelada'}</strong><small className="subline">Parcela {installment.number}/{installment.count}</small>{sharedDebtors.length > 0 && <div className="movement-split-info"><span className="split-badge"><Users size={12}/> Conta dividida</span><small>Com {sharedDebtors.map((debtor) => debtor.person).join(', ')}</small></div>}{(purchase?.tags ?? []).length > 0 && <div className="movement-tags">{purchase!.tags!.map((tag) => <span className="tag-chip" key={tag}><Tag size={10}/>{tag}</span>)}</div>}</div></div></td><td>{data.categories.find((cat) => cat.id === purchase?.categoryId)?.name ?? '—'}</td><td>{card?.name ?? 'Cartão'}<small className="subline">Cartão de crédito</small></td><td>{dateBR(purchase?.purchaseDate ?? installment.dueDate)}</td><td><span className="status-pill">{purchase?.expenseClass ?? 'Essencial'}</span></td><td className="negative">{showValues ? money(installment.amountCents) : '••••'}</td><td><div className="row-actions">{purchase && <><button className="icon-button mini" title="Editar parcelamento completo" aria-label="Editar parcelamento completo" onClick={() => setEditingPurchase(purchase)}><Pencil size={14}/></button><button className="icon-button mini" title="Copiar compra" aria-label="Copiar compra" onClick={() => { setCopyingPurchase(purchase); setCopying(null); setModal(false); }}><Copy size={14}/></button><button className="icon-button mini danger-icon" title="Excluir compra e todas as parcelas" aria-label="Excluir compra e todas as parcelas" onClick={() => { void act(() => deletePurchase(purchase.id), 'Compra e todas as parcelas excluídas.'); }}><Trash2 size={14}/></button></>}</div></td></tr>; })())}</tbody></table>{!visibleMovementRows.length && <TableEmpty text="Nenhuma movimentação encontrada para os filtros selecionados."/>}</div><div className="movement-totals" aria-live="polite"><div className="movement-total expense"><span>Total gasto</span><strong>{showValues ? money(movementTotals.expensesCents) : '••••'}</strong></div><div className="movement-total income"><span>Total que entrou</span><strong>{showValues ? money(movementTotals.incomeCents) : '••••'}</strong></div></div></Panel>
+      </div><div className="table-scroll"><table><thead><tr><th>DESCRIÇÃO</th><th>CATEGORIA</th><th>CONTA / MEIO</th><th>DATA</th><th>CLASSIFICAÇÃO</th><th>VALOR</th><th>AÇÕES</th></tr></thead><tbody>{movementRowsForDisplay.map((row) => row.kind === 'tete-group' ? (() => <tr key="tete-group"><td><div className="table-title"><span className="tx-type-icon expense"><Users size={14}/></span><div><strong>Gastos da Teté</strong><small>{row.count} lançamentos de merenda e café da manhã agrupados</small></div></div></td><td>—</td><td>Várias contas</td><td>{dateBR(row.date)}</td><td><span className="status-pill">Agrupado</span></td><td className="negative">{showValues ? money(row.amountCents) : '••••'}</td><td>{privateSectionsUnlocked && <div className="row-actions"><button className="icon-button mini" title="Ver detalhes do agrupamento" aria-label="Ver detalhes do agrupamento" onClick={() => { setShowTeteUngrouped(false); setShowTeteGroup(true); }}><Eye size={14}/></button></div>}</td></tr>)() : row.kind === 'transaction' ? (() => { const item = row.item; const sharedDebtors = privateSectionsUnlocked ? data.debtors.filter((debtor) => debtor.sharedExpenseId === item.id) : []; return <tr key={item.id}><td><div className="table-title"><span className={`tx-type-icon ${item.type}`}>{item.type === 'income' ? <ArrowDownLeft size={14}/> : <ArrowUpRight size={14}/>}</span><div><strong>{item.description}</strong>{item.notes && <small>{item.notes}</small>}{sharedDebtors.length > 0 && <div className="movement-split-info"><span className="split-badge"><Users size={12}/> Conta dividida</span><small>Com {sharedDebtors.map((debtor) => debtor.person).join(', ')}</small></div>}{(item.tags ?? []).length > 0 && <div className="movement-tags">{item.tags!.map((tag) => <span className="tag-chip" key={tag}><Tag size={10}/>{tag}</span>)}</div>}</div></div></td><td>{item.type === 'income' ? '—' : data.categories.find((cat) => cat.id === item.categoryId)?.name ?? '—'}</td><td>{item.paymentMode === 'reserve-plans' ? 'Reserva' : accountName(item.accountId)} <small className="subline">{item.paymentMode === 'reserve-plans' ? (data.reserves.find((reserve) => reserve.id === item.reserveId)?.name ?? 'Reserva selecionada') : item.paymentMode === 'pix' ? 'Pix' : item.paymentMode === 'cash' ? 'Dinheiro' : item.paymentMode === 'card-debit' ? 'Cartão débito' : item.paymentMode === 'card-credit' ? 'Cartão de crédito' : 'Outro'}</small></td><td>{dateBR(item.date)}</td><td>{item.type === 'income' ? <span className="status-pill status-received">Receita</span> : <span className="status-pill">{item.expenseClass ?? 'Essencial'}</span>}</td><td className={item.type === 'income' ? 'positive' : 'negative'}>{showValues ? money(item.amountCents) : '••••'}</td><td><div className="row-actions"><button className="icon-button mini" title={item.type === 'expense' ? 'Editar despesa' : 'Editar receita'} aria-label={item.type === 'expense' ? 'Editar despesa' : 'Editar receita'} onClick={() => { setEditing(item); setCopying(null); setModal(true); }}><Pencil size={14}/></button><button className="icon-button mini" title="Copiar movimentação" aria-label="Copiar movimentação" onClick={() => { setEditing(null); setCopying(item); setCopyingPurchase(null); setModal(true); }}><Copy size={14}/></button><button className="icon-button mini danger-icon" title="Excluir" onClick={() => { void act(() => deleteTransaction(item.id)); }}><Trash2 size={14}/></button></div></td></tr>; })() : (() => { const installment = row.item; const purchase = data.purchases.find((entry) => entry.id === installment.purchaseId); const card = data.cards.find((entry) => entry.id === installment.cardId); const sharedDebtors = privateSectionsUnlocked && purchase ? data.debtors.filter((debtor) => debtor.sharedPurchaseId === purchase.id) : []; return <tr key={`installment-${installment.id}`}><td><div className="table-title"><span className="tx-type-icon expense"><CreditCard size={14}/></span><div><strong>{purchase?.description ?? 'Compra parcelada'}</strong><small className="subline">Parcela {installment.number}/{installment.count}</small>{sharedDebtors.length > 0 && <div className="movement-split-info"><span className="split-badge"><Users size={12}/> Conta dividida</span><small>Com {sharedDebtors.map((debtor) => debtor.person).join(', ')}</small></div>}{(purchase?.tags ?? []).length > 0 && <div className="movement-tags">{purchase!.tags!.map((tag) => <span className="tag-chip" key={tag}><Tag size={10}/>{tag}</span>)}</div>}</div></div></td><td>{data.categories.find((cat) => cat.id === purchase?.categoryId)?.name ?? '—'}</td><td>{card?.name ?? 'Cartão'}<small className="subline">Cartão de crédito</small></td><td>{dateBR(purchase?.purchaseDate ?? installment.dueDate)}</td><td><span className="status-pill">{purchase?.expenseClass ?? 'Essencial'}</span></td><td className="negative">{showValues ? money(installment.amountCents) : '••••'}</td><td><div className="row-actions">{purchase && <><button className="icon-button mini" title="Editar parcelamento completo" aria-label="Editar parcelamento completo" onClick={() => setEditingPurchase(purchase)}><Pencil size={14}/></button><button className="icon-button mini" title="Copiar compra" aria-label="Copiar compra" onClick={() => { setCopyingPurchase(purchase); setCopying(null); setModal(false); }}><Copy size={14}/></button><button className="icon-button mini danger-icon" title="Excluir compra e todas as parcelas" aria-label="Excluir compra e todas as parcelas" onClick={() => { void act(() => deletePurchase(purchase.id), 'Compra e todas as parcelas excluídas.'); }}><Trash2 size={14}/></button></>}</div></td></tr>; })())}</tbody></table>{!visibleMovementRows.length && <TableEmpty text="Nenhuma movimentação encontrada para os filtros selecionados."/>}</div><div className="movement-totals" aria-live="polite"><div className="movement-total expense"><span>Total gasto</span><strong>{showValues ? money(movementTotals.expensesCents) : '••••'}</strong></div><div className="movement-total income"><span>Total que entrou</span><strong>{showValues ? money(movementTotals.incomeCents) : '••••'}</strong></div></div></Panel>
     {modal && <TransactionModal data={data} month={month} editing={editing} copyFrom={copying} privateSectionsUnlocked={privateSectionsUnlocked} onClose={() => { setModal(false); setEditing(null); setCopying(null); }} onSubmit={submit}/> }
     {copyingPurchase && <PurchaseModal data={data} initialPurchase={copyingPurchase} privateSectionsUnlocked={privateSectionsUnlocked} onClose={() => setCopyingPurchase(null)} act={act}/ >}
     {editingPurchase && <PurchaseEditModal purchase={editingPurchase} data={data} act={act} privateSectionsUnlocked={privateSectionsUnlocked} onClose={() => setEditingPurchase(null)}/> }
