@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { db, initializeDatabase } from '../lib/db';
 import { dateBR, daysInMonth, firstUsageMonth, fromCents, makeId, money, monthBR, today, toCents } from '../lib/format';
-import { calculatePersonalExpenseShareCents, isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses, shouldHideDebtorPurchaseFromMovements } from '../lib/calculations';
+import { calculatePersonalExpenseShareCents, getCreditInstallmentCategoryMonth, isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses, shouldHideDebtorPurchaseFromMovements } from '../lib/calculations';
 import {
   getAccountBalances, getCardMetrics, getCategorySpend, getDebtorMetrics, getInstallmentsForMonth,
   getMonthSummary, getPatrimony, getReserveBalances,
@@ -276,10 +276,13 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
       : !purchase.isDebtorCredit && !purchase.isFamilyDebt && personalShareCents > 0;
   });
   const teteRows = [
-    ...teteTransactions.map((item) => ({ kind: 'transaction' as const, id: item.id, item, description: item.description, amountCents: item.amountCents, date: item.date, monthKey: item.date.slice(0, 7), createdAt: item.createdAt })),
+    ...teteTransactions.filter((item) => item.type === 'expense' && item.status !== 'cancelled').map((item) => ({ kind: 'transaction' as const, id: item.id, item, description: item.description, amountCents: item.amountCents, date: item.date, monthKey: item.date.slice(0, 7), createdAt: item.createdAt })),
     ...teteInstallments.map((item) => {
       const purchase = tetePurchases.find((entry) => entry.id === item.purchaseId)!;
-      return { kind: 'installment' as const, id: item.id, item, purchase, description: purchase.description, amountCents: item.amountCents, date: item.dueDate, monthKey: item.dueDate.slice(0, 7), createdAt: purchase.createdAt };
+      // Follow the NEXO accounting month for credit installments, not the card invoice due month.
+      // The displayed date remains the actual purchase date, not the repeated card due date.
+      const monthKey = getCreditInstallmentCategoryMonth(purchase.purchaseDate, item.number) ?? purchase.purchaseDate.slice(0, 7);
+      return { kind: 'installment' as const, id: item.id, item, purchase, description: purchase.description, amountCents: item.amountCents, date: purchase.purchaseDate, monthKey, createdAt: purchase.createdAt };
     }),
   ].sort((a, b) => b.monthKey.localeCompare(a.monthKey) || b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
   const teteTotals = teteDescriptionNames.map((group) => ({
