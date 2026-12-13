@@ -222,7 +222,7 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
     if (ok) { const savedMonth = String(payload.get('date') ?? '').slice(0, 7); if (/^\d{4}-\d{2}$/.test(savedMonth)) setMonth(savedMonth); setModal(false); setEditing(null); setCopying(null); }
   };
   const accountName = (id?: string) => data.accounts.find((acc) => acc.id === id)?.name ?? '—';
-  const normalizeTeteDescription = (description: string) => description.trim().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/\\s+/g, ' ').toLowerCase();
+  const normalizeTeteDescription = (description: string) => description.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').toLowerCase();
   const teteDescriptionNames = [
     { key: 'tete - merenda', label: 'Teté - merenda' },
     { key: 'tete - cafe da manha', label: 'Teté - café da manhã' },
@@ -291,7 +291,7 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
             : transaction?.paymentMode === 'card-credit' ? 'Cartão de crédito'
             : transaction?.paymentMode === 'other' ? 'Outro' : '';
           return <tr key={`${row.kind}-${row.id}`}>
-            <td><div className="table-title"><span className="tx-type-icon expense">{purchase ? <CreditCard size={14}/> : <ArrowUpRight size={14}/>}</span><div><strong>{row.description}</strong>{purchase ? <small className="subline">Parcela {row.item.number}/{row.item.count}</small> : transaction?.notes && <small>{transaction.notes}</small>}</div></div></td>
+            <td><div className="table-title"><span className="tx-type-icon expense">{purchase ? <CreditCard size={14}/> : <ArrowUpRight size={14}/>}</span><div><strong>{row.description}</strong>{row.kind === 'installment' ? <small className="subline">Parcela {row.item.number}/{row.item.count}</small> : transaction?.notes && <small>{transaction.notes}</small>}</div></div></td>
             <td>{data.categories.find((category) => category.id === categoryId)?.name ?? '—'}</td>
             <td>{purchase ? card?.name ?? 'Cartão' : transaction?.paymentMode === 'reserve-plans' ? (data.reserves.find((reserve) => reserve.id === transaction.reserveId)?.name ?? 'Reserva') : accountName(transaction?.accountId)}<small className="subline">{purchase ? 'Cartão de crédito' : paymentLabel}</small></td>
             <td>{dateBR(row.date)}</td>
