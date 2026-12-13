@@ -276,27 +276,45 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
       : !purchase.isDebtorCredit && !purchase.isFamilyDebt && personalShareCents > 0;
   });
   const teteRows = [
-    ...teteTransactions.map((item) => ({ kind: 'transaction' as const, id: item.id, item, description: item.description, amountCents: item.amountCents, date: item.date, createdAt: item.createdAt })),
+    ...teteTransactions.map((item) => ({ kind: 'transaction' as const, id: item.id, item, description: item.description, amountCents: item.amountCents, date: item.date, monthKey: item.date.slice(0, 7), createdAt: item.createdAt })),
     ...teteInstallments.map((item) => {
       const purchase = tetePurchases.find((entry) => entry.id === item.purchaseId)!;
-      return { kind: 'installment' as const, id: item.id, item, purchase, description: purchase.description, amountCents: item.amountCents, date: purchase.purchaseDate, createdAt: purchase.createdAt };
+      return { kind: 'installment' as const, id: item.id, item, purchase, description: purchase.description, amountCents: item.amountCents, date: item.dueDate, monthKey: item.dueDate.slice(0, 7), createdAt: purchase.createdAt };
     }),
-  ].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+  ].sort((a, b) => b.monthKey.localeCompare(a.monthKey) || b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
   const teteTotals = teteDescriptionNames.map((group) => ({
     ...group,
     count: teteRows.filter((row) => normalizeTeteDescription(row.description) === group.key).length,
     amountCents: teteRows.filter((row) => normalizeTeteDescription(row.description) === group.key).reduce((sum, row) => sum + row.amountCents, 0),
   }));
   const teteGrandTotalCents = teteRows.reduce((sum, row) => sum + row.amountCents, 0);
+  const teteMonthlyGroups = Array.from(new Set(teteRows.map((row) => row.monthKey))).sort((a, b) => b.localeCompare(a)).map((monthKey) => {
+    const rows = teteRows.filter((row) => row.monthKey === monthKey);
+    const totals = teteDescriptionNames.map((group) => ({
+      ...group,
+      count: rows.filter((row) => normalizeTeteDescription(row.description) === group.key).length,
+      amountCents: rows.filter((row) => normalizeTeteDescription(row.description) === group.key).reduce((sum, row) => sum + row.amountCents, 0),
+    }));
+    return { monthKey, rows, totals, count: rows.length, amountCents: rows.reduce((sum, row) => sum + row.amountCents, 0) };
+  });
+  const formatTeteMonth = (monthKey: string) => new Date(`${monthKey}-02T12:00:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
   if (showTeteGroup && privateSectionsUnlocked) return <>
     <PageHeading eyebrow="AGRUPAMENTO DE MOVIMENTAÇÕES" title="Gastos da Teté" description="Todos os lançamentos de Teté - merenda e Teté - café da manhã, independentemente do mês selecionado." action={<Button variant="secondary" onClick={() => setShowTeteGroup(false)}><ChevronLeft size={16}/> Voltar às movimentações</Button>}/>
     <div className="movement-totals">
-      {teteTotals.map((group) => <div className="movement-total expense" key={group.key}><span>{group.label} · {group.count} lançamentos</span><strong>{showValues ? money(group.amountCents) : '••••'}</strong></div>)}
-      <div className="movement-total expense"><span>Total agrupado · {teteRows.length} lançamentos</span><strong>{showValues ? money(teteGrandTotalCents) : '••••'}</strong></div>
+      <div className="movement-total expense"><span>Total de todos os meses · {teteRows.length} lançamentos</span><strong>{showValues ? money(teteGrandTotalCents) : '••••'}</strong></div>
+    </div>
+    <div className="stack-list">
+      {teteMonthlyGroups.map((group) => <Panel key={group.monthKey}>
+        <div className="panel-header"><div><h3>{formatTeteMonth(group.monthKey)}</h3><p>{group.count} lançamentos no mês</p></div><strong className="negative">{showValues ? money(group.amountCents) : '••••'}</strong></div>
+        <div className="movement-totals">
+          {group.totals.map((total) => <div className="movement-total expense" key={total.key}><span>{total.label} · {total.count} lançamentos</span><strong>{showValues ? money(total.amountCents) : '••••'}</strong></div>)}
+        </div>
+      </Panel>)}
+      {!teteMonthlyGroups.length && <TableEmpty text="Nenhum lançamento encontrado com esses dois nomes."/>}
     </div>
     <Panel>
-      <div className="panel-header"><div><h3>Detalhamento do agrupamento</h3><p>Os dois tipos ficam agrupados por padrão. Você pode abrir os lançamentos individuais aqui.</p></div><Button variant="secondary" size="small" onClick={() => setShowTeteUngrouped((value) => !value)}>{showTeteUngrouped ? 'Agrupar novamente' : 'Desagrupar lançamentos'}</Button></div>
-      {loadingTeteGroup ? <TableEmpty text="Carregando todos os lançamentos..."/> : showTeteUngrouped ? <div className="table-scroll"><table><thead><tr><th>DESCRIÇÃO</th><th>CATEGORIA</th><th>CONTA / MEIO</th><th>DATA</th><th>VALOR</th><th>AÇÕES</th></tr></thead><tbody>
+      <div className="panel-header"><div><h3>Detalhamento do agrupamento</h3><p>Os lançamentos e os totais são separados por mês. Você pode abrir cada registro individualmente.</p></div><Button variant="secondary" size="small" onClick={() => setShowTeteUngrouped((value) => !value)}>{showTeteUngrouped ? 'Agrupar novamente' : 'Desagrupar lançamentos'}</Button></div>
+      {loadingTeteGroup ? <TableEmpty text="Carregando todos os lançamentos..."/> : showTeteUngrouped ? <div className="table-scroll"><table><thead><tr><th>MÊS</th><th>DESCRIÇÃO</th><th>CATEGORIA</th><th>CONTA / MEIO</th><th>DATA</th><th>VALOR</th><th>AÇÕES</th></tr></thead><tbody>
         {teteRows.map((row) => {
           const purchase = row.kind === 'installment' ? row.purchase : undefined;
           const transaction = row.kind === 'transaction' ? row.item : undefined;
@@ -309,6 +327,7 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
             : transaction?.paymentMode === 'card-credit' ? 'Cartão de crédito'
             : transaction?.paymentMode === 'other' ? 'Outro' : '';
           return <tr key={`${row.kind}-${row.id}`}>
+            <td>{formatTeteMonth(row.monthKey)}</td>
             <td><div className="table-title"><span className="tx-type-icon expense">{purchase ? <CreditCard size={14}/> : <ArrowUpRight size={14}/>}</span><div><strong>{row.description}</strong>{row.kind === 'installment' ? <small className="subline">Parcela {row.item.number}/{row.item.count}</small> : transaction?.notes && <small>{transaction.notes}</small>}</div></div></td>
             <td>{data.categories.find((category) => category.id === categoryId)?.name ?? '—'}</td>
             <td>{purchase ? card?.name ?? 'Cartão' : transaction?.paymentMode === 'reserve-plans' ? (data.reserves.find((reserve) => reserve.id === transaction.reserveId)?.name ?? 'Reserva') : accountName(transaction?.accountId)}<small className="subline">{purchase ? 'Cartão de crédito' : paymentLabel}</small></td>
@@ -325,7 +344,7 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
             </> : null}</div></td>
           </tr>;
         })}
-      </tbody></table>{!teteRows.length && <TableEmpty text="Nenhum lançamento encontrado com esses dois nomes."/ >}</div> : <div className="category-manage-row"><div><strong>Valores agrupados por descrição</strong><small>Use “Desagrupar lançamentos” para conferir cada data, valor, conta e parcela.</small></div><span>{teteRows.length} lançamentos</span></div>}
+      </tbody></table>{!teteRows.length && <TableEmpty text="Nenhum lançamento encontrado com esses dois nomes."/ >}</div> : <div className="stack-list">{teteMonthlyGroups.map((group) => <div className="category-manage-row" key={group.monthKey}><div><strong>{formatTeteMonth(group.monthKey)}</strong><small>{group.totals.map((total) => `${total.label}: ${showValues ? money(total.amountCents) : '••••'}`).join(' · ')}</small></div><span>{showValues ? money(group.amountCents) : '••••'}</span></div>)}{!teteMonthlyGroups.length && <TableEmpty text="Nenhum lançamento encontrado com esses dois nomes."/>}</div>}
     </Panel>
     {modal && <TransactionModal data={data} month={month} editing={editing} copyFrom={copying} privateSectionsUnlocked={privateSectionsUnlocked} onClose={() => { setModal(false); setEditing(null); setCopying(null); }} onSubmit={submit}/>}
     {copyingPurchase && <PurchaseModal data={data} initialPurchase={copyingPurchase} privateSectionsUnlocked={privateSectionsUnlocked} onClose={() => setCopyingPurchase(null)} act={act}/>}
