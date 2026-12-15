@@ -13,7 +13,7 @@ import {
   clearTestData, createCardPurchase, createDebtor, createTransfer, createWishlistPurchase, decryptBackup,
   deleteAccount, deleteCard, deleteCategory, deleteDebtor, deleteDebtorPayment, deleteInvoicePayment,
   deletePurchase, deleteReserve, deleteReserveMovement, deleteTransaction, deleteTransfer, deleteWishlistPurchase, encryptBackup, exportBackup, moveReserve, saveReserveClosing,
-  payInvoice, processReserveYields, receiveDebtorPayment, restoreBackup, saveAccount, saveCard, saveReserve, saveTransaction, saveWishlistInitialBalance, importPurchasesFromJson, updateCardPurchase, updateDebtor, syncRecurringTransactions,
+  payInvoice, processMercadoPagoYields, processReserveYields, receiveDebtorPayment, restoreBackup, saveAccount, saveCard, saveReserve, saveTransaction, saveWishlistInitialBalance, importPurchasesFromJson, updateCardPurchase, updateDebtor, syncRecurringTransactions,
 } from '../lib/operations';
 import { FinancialCalendarPage, MonthComparisonPage } from '../features/extras';
 import type {
@@ -91,6 +91,7 @@ export default function App() {
       try {
         await initializeDatabase();
         await processReserveYields();
+        await processMercadoPagoYields();
         await syncRecurringTransactions();
         const [categories, accounts, cards, transactions, purchases, debtors, reserves, months, setting] = await Promise.all([
           db.categories.orderBy('sortOrder').toArray(), db.accounts.toArray(), db.cards.toArray(), db.transactions.toArray(),
@@ -109,6 +110,15 @@ export default function App() {
     })();
     return () => { active = false; };
   }, [revision]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      void processMercadoPagoYields()
+        .then((credited) => { if (credited > 0) refresh(); })
+        .catch((error) => console.error('Não foi possível atualizar o rendimento do MercadoPago.', error));
+    }, 60 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
 
   useEffect(() => { if (!toast) return; const timer = window.setTimeout(() => setToast(null), 3200); return () => window.clearTimeout(timer); }, [toast]);
   const act = async (action: () => Promise<unknown>, successMessage = 'Alterações salvas.'): Promise<boolean> => {
