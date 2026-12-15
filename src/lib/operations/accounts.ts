@@ -7,7 +7,7 @@ const MERCADO_PAGO_ANNUAL_RATE = 14.33;
 const MERCADO_PAGO_YIELD_NOTES = 'Rendimento automático do MercadoPago · 14,33% ao ano em 252 dias úteis.';
 
 function normalizeInstitutionName(value: string): string {
-  return value.trim().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]/g, '');
+  return value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]/g, '');
 }
 
 function isMercadoPagoAccount(account: Account): boolean {
@@ -32,7 +32,7 @@ function nextIsoDate(date: string): string {
  * startup and after every local data refresh without duplicating interest.
  */
 export async function processMercadoPagoYields(referenceDate = today()): Promise<number> {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(referenceDate)) return 0;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(referenceDate)) return 0;
   let creditedCount = 0;
 
   await db.transaction(
@@ -113,7 +113,7 @@ export async function processMercadoPagoYields(referenceDate = today()): Promise
           ? setting.value as { lastYieldDate?: unknown; remainderCents?: unknown }
           : undefined;
         const storedDate = typeof storedState?.lastYieldDate === 'string'
-          && /^\\d{4}-\\d{2}-\\d{2}$/.test(storedState.lastYieldDate)
+          && /^\d{4}-\d{2}-\d{2}$/.test(storedState.lastYieldDate)
           ? storedState.lastYieldDate
           : undefined;
         const yesterday = previousIsoDate(referenceDate);
