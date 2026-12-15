@@ -37,14 +37,16 @@ export async function processMercadoPagoYields(referenceDate = today()): Promise
 
   await db.transaction(
     'rw',
-    db.accounts,
-    db.transactions,
-    db.transfers,
-    db.debtorPayments,
-    db.invoicePayments,
-    db.investmentMovements,
-    db.reserveMovements,
-    db.settings,
+    [
+      db.accounts,
+      db.transactions,
+      db.transfers,
+      db.debtorPayments,
+      db.invoicePayments,
+      db.investmentMovements,
+      db.reserveMovements,
+      db.settings,
+    ],
     async () => {
       const [
         accounts,
