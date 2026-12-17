@@ -23,7 +23,7 @@ Aplicação de finanças pessoais em React, TypeScript e Vite. Os dados ficam lo
 
 ## Dados e regras financeiras
 
-A persistência e os cálculos financeiros são centralizados em src/lib/. Componentes não devem duplicar regras de movimentações, contas, cartões, dívidas, caixinhas ou backups. Devedores e Lista de desejos são ativados localmente pelo código XOTA; esse código controla a interface, não é um mecanismo de segurança.
+A persistência e os cálculos financeiros são centralizados em src/lib/. Componentes não devem duplicar regras de movimentações, contas, cartões, dívidas, caixinhas ou backups.
 
 ## Desenvolvimento e validação
 
