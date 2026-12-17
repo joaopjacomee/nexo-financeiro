@@ -3,17 +3,9 @@ import type {
   Card,
   Category,
   Debtor,
-  DebtorPayment,
-  Installment,
-  InvoicePayment,
-  PageKey,
   Purchase,
   Reserve,
-  ReserveClosing,
-  ReserveMovement,
   Transaction,
-  Transfer,
-  WishlistPurchase,
 } from '../types';
 
 export interface Snapshot {
