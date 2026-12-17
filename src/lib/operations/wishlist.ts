@@ -22,7 +22,7 @@ export async function deleteWishlistPurchase(purchaseId: string) {
 export async function updateWishlistPurchase(input: { id: string; description: string; amountCents: number; date: string; notes?: string }) {
   if (!input.description.trim()) throw new Error('Informe o nome da compra desejada.');
   if (!Number.isSafeInteger(input.amountCents) || input.amountCents <= 0) throw new Error('Informe um valor de compra válido.');
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.date)) throw new Error('Informe uma data válida.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new Error('Informe uma data válida.');
   const current = await db.wishlistPurchases.get(input.id);
   if (!current) throw new Error('Essa compra não foi encontrada.');
   await db.wishlistPurchases.put({
