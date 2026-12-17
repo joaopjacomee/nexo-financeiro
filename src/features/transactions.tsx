@@ -1,49 +1,22 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
-  Activity, ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, CalendarDays,
-  CalendarRange, Check, ChevronLeft, ChevronRight, CreditCard, Download, Eye, EyeOff, FileBarChart,
-  FileText, FolderOpen, Gauge, Goal, HandCoins, Landmark, Layers3, LayoutDashboard, Menu, Plus,
-  Search, Settings, ShieldCheck, Smartphone, Target, TrendingDown, TrendingUp, Wallet, X, Upload, Pencil, Users, History, Tag,
-  PiggyBank, Receipt, CircleHelp, Trash2, Undo2, Redo2, ShoppingBag, Repeat2, GitCompareArrows, Copy,
+  ArrowDownLeft, ArrowUpRight, ChevronLeft, CreditCard, Eye, Plus, Search, ShieldCheck, Pencil, Users, History, Tag, PiggyBank, CircleHelp, Trash2, Copy,
 } from 'lucide-react';
-import { db, initializeDatabase } from '../lib/db';
-import { dateBR, daysInMonth, firstUsageMonth, fromCents, makeId, money, monthBR, today, toCents } from '../lib/format';
-import { calculatePersonalExpenseShareCents, isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses, shouldHideDebtorPurchaseFromMovements } from '../lib/calculations';
+import { db } from '../lib/db';
+import { dateBR, fromCents, money, today, toCents } from '../lib/format';
 import {
-  getAccountBalances, getCardMetrics, getCategorySpend, getDebtorMetrics, getInstallmentsForMonth,
-  getMonthSummary, getPatrimony, getReserveBalances,
-} from '../lib/finance';
-import {
-  clearTestData, createCardPurchase, createDebtor, createTransfer, createWishlistPurchase, decryptBackup,
-  deleteAccount, deleteCard, deleteCategory, deleteDebtor, deleteDebtorPayment, deleteInvoicePayment,
-  deletePurchase, deleteReserve, deleteReserveMovement, deleteTransaction, deleteTransfer, deleteWishlistPurchase, encryptBackup, exportBackup, moveReserve, saveReserveClosing,
-  payInvoice, processReserveYields, receiveDebtorPayment, restoreBackup, saveAccount, saveCard, saveReserve, saveTransaction, saveWishlistInitialBalance, importPurchasesFromJson, updateCardPurchase, updateDebtor, syncRecurringTransactions,
-} from '../lib/operations';
-import type {
-  Account,
-  AuditLog,
-  Card,
-  Category,
-  Debtor,
-  DebtorPayment,
-  Installment,
-  InvoicePayment,
-  PageKey,
-  Purchase,
-  Reserve,
-  ReserveClosing,
-  ReserveMovement,
-  Transaction,
-  Transfer,
-  WishlistPurchase,
-} from '../types';
-import type { CommonProps, Snapshot } from "../app/types";
+  calculatePersonalExpenseShareCents, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses, shouldHideDebtorPurchaseFromMovements,
+} from '../lib/calculations';
+import { getInstallmentsForMonth } from '../lib/finance';
+import { createCardPurchase, deletePurchase, deleteTransaction, saveTransaction } from '../lib/operations';
+import type { AuditLog, Installment, Purchase, Transaction } from '../types';
+import type { CommonProps, Snapshot } from "../types";
 import { DebtLinksEditor } from "../components/forms/DebtLinksEditor";
 import type { DebtLinkDraft } from "../components/forms/DebtLinksEditor";
 import { Button, Field, Modal, MoneyInput, MonthSelector, MultiSelectFilter, PageHeading, Panel, TableEmpty, evaluateMoneyExpression } from "../components/ui";
 import { PurchaseEditModal, PurchaseModal } from "./cards";
 import { addMonths } from "../lib/month";
-import { restoreAuditLog } from "../app/history";
+import { restoreAuditLog } from "../lib/history";
 
 function auditRecordSummary(record: unknown) {
   if (!record || typeof record !== 'object') return 'Registro inexistente';
@@ -57,7 +30,7 @@ function auditRecordSummary(record: unknown) {
   return [name, amount, date].filter(Boolean).join(' · ');
 }
 
-export function TransactionsPage({ data, month, setMonth, showValues, revision, refresh, act, query, privateSectionsUnlocked, openNewRequested, onNewRequestHandled }: CommonProps & { privateSectionsUnlocked: boolean; openNewRequested: boolean; onNewRequestHandled: () => void }) {
+export function TransactionsPage({ data, month, setMonth, showValues, revision, act, query, privateSectionsUnlocked, openNewRequested, onNewRequestHandled }: CommonProps & { privateSectionsUnlocked: boolean; openNewRequested: boolean; onNewRequestHandled: () => void }) {
   const [items, setItems] = useState<Transaction[]>([]);
   const [monthInstallments, setMonthInstallments] = useState<Installment[]>([]);
   const [modal, setModal] = useState(false);
@@ -278,11 +251,6 @@ export function TransactionsPage({ data, month, setMonth, showValues, revision, 
       createdAt: purchase.createdAt,
     })),
   ].sort((a, b) => b.monthKey.localeCompare(a.monthKey) || b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
-  const teteTotals = teteDescriptionNames.map((group) => ({
-    ...group,
-    count: teteRows.filter((row) => normalizeTeteDescription(row.description) === group.key).length,
-    amountCents: teteRows.filter((row) => normalizeTeteDescription(row.description) === group.key).reduce((sum, row) => sum + row.amountCents, 0),
-  }));
   const teteGrandTotalCents = teteRows.reduce((sum, row) => sum + row.amountCents, 0);
   const teteMonthlyGroups = Array.from(new Set(teteRows.map((row) => row.monthKey))).sort((a, b) => b.localeCompare(a)).map((monthKey) => {
     const rows = teteRows.filter((row) => row.monthKey === monthKey);

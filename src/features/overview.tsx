@@ -1,37 +1,14 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  Activity, ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, CalendarDays,
-  CalendarRange, Check, ChevronLeft, ChevronRight, CreditCard, Download, Eye, EyeOff, FileBarChart,
-  FileText, FolderOpen, Gauge, Goal, HandCoins, Landmark, Layers3, LayoutDashboard, Menu, Plus,
-  Search, Settings, ShieldCheck, Smartphone, Target, TrendingDown, TrendingUp, Wallet, X, Upload, Pencil,
-  PiggyBank, Receipt, CircleHelp, Trash2, Undo2, Redo2, ShoppingBag, Repeat2, GitCompareArrows, Copy,
+  ArrowDownLeft, ArrowRight, ArrowUpRight, CalendarRange, Check, CreditCard, HandCoins, Landmark, Plus, Wallet, PiggyBank, CircleHelp,
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { db, initializeDatabase } from '../lib/db';
-import { dateBR, daysInMonth, firstUsageMonth, fromCents, makeId, money, monthBR, today, toCents } from '../lib/format';
-import { isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses, shouldHideDebtorPurchaseFromMovements } from '../lib/calculations';
-import {
-  getAccountBalances, getCardMetrics, getCategorySpend, getDebtorMetrics, getInstallmentsForMonth, getTotalAccountBalanceCents,
-  getMonthSummary, getPatrimony, getReserveBalances,
-} from '../lib/finance';
-import type {
-  Account,
-  Card,
-  Category,
-  Debtor,
-  DebtorPayment,
-  Installment,
-  InvoicePayment,
-  PageKey,
-  Purchase,
-  Reserve,
-  ReserveClosing,
-  ReserveMovement,
-  Transaction,
-  Transfer,
-  WishlistPurchase,
-} from '../types';
-import type { CommonProps } from "../app/types";
+import { db } from '../lib/db';
+import { dateBR, fromCents, money, monthBR, today, toCents } from '../lib/format';
+import { isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate } from '../lib/calculations';
+import { getCategorySpend, getTotalAccountBalanceCents, getMonthSummary } from '../lib/finance';
+import type { Category, PageKey, Transaction } from '../types';
+import type { CommonProps } from "../types";
 import { COLORS } from "../components/charts/palette";
 import { FinancialAlerts } from "../components/FinancialAlerts";
 import { Button, EmptyState, MoneyInput, MonthSelector, PageHeading, Panel, PanelHeader, StatCard } from "../components/ui";
@@ -95,7 +72,7 @@ export function Dashboard({ data, month, setMonth, showValues, revision, navigat
   </>;
 }
 
-export function MonthsPage({ data, month, setMonth, showValues, revision, refresh, act }: CommonProps) {
+export function MonthsPage({ data, month, setMonth, showValues, revision, act }: CommonProps) {
   const [budgetRows, setBudgetRows] = useState<Array<{ category: Category; budgetCents: number; spentCents: number }>>([]);
   const [summary, setSummary] = useState<Awaited<ReturnType<typeof getMonthSummary>> | null>(null);
   const [newMonth, setNewMonth] = useState(month);

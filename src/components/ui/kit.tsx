@@ -1,29 +1,6 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react';
-import {
-  Activity, ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, CalendarDays,
-  CalendarRange, Check, ChevronLeft, ChevronRight, CreditCard, Download, Eye, EyeOff, FileBarChart,
-  FileText, FolderOpen, Gauge, Goal, HandCoins, Landmark, Layers3, LayoutDashboard, Menu, Plus,
-  Search, Settings, ShieldCheck, Smartphone, Target, TrendingDown, TrendingUp, Wallet, X, Upload, Pencil,
-  PiggyBank, Receipt, CircleHelp, Trash2, Undo2, Redo2, ShoppingBag, Repeat2, GitCompareArrows, Copy,
-} from 'lucide-react';
-import { dateBR, daysInMonth, firstUsageMonth, fromCents, makeId, money, monthBR, today, toCents } from '../../lib/format';
-import type {
-  Account,
-  Card,
-  Category,
-  Debtor,
-  DebtorPayment,
-  Installment,
-  InvoicePayment,
-  PageKey,
-  Purchase,
-  Reserve,
-  ReserveClosing,
-  ReserveMovement,
-  Transaction,
-  Transfer,
-  WishlistPurchase,
-} from '../../types';
+import { type FocusEvent, type ReactNode } from 'react';
+import { ChevronLeft, ChevronRight, FolderOpen, Wallet, X } from 'lucide-react';
+import { fromCents, toCents } from '../../lib/format';
 
 export function MultiSelectFilter({ label, allLabel, options, selected, onChange }: {
   label: string;
@@ -138,8 +115,6 @@ export function StatCard({ label, value, sub, icon: Icon, tone = 'purple', hidde
   return <div className="stat-card"><div className={`stat-icon ${tone}`}><Icon size={19}/></div><div className="stat-info"><span>{label}</span><strong className="stat-value">{hidden ? '••••••' : value}</strong>{sub && <small>{sub}</small>}</div></div>;
 }
 
-export function MoneyText({ cents, hidden, className = '' }: { cents: number; hidden: boolean; className?: string }) { return <span className={className}>{hidden ? '••••••' : money(cents)}</span>; }
-
 export function MonthSelector({ month, setMonth }: { month: string; setMonth: (v: string) => void }) { return <div className="month-selector"><button className="icon-button" onClick={() => { const [y, m] = month.split('-').map(Number); const d = new Date(y, m - 2, 1); setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`); }} aria-label="Mês anterior"><ChevronLeft size={17}/></button><input type="month" value={month} onChange={(e) => setMonth(e.target.value)}/><button className="icon-button" onClick={() => { const [y, m] = month.split('-').map(Number); const d = new Date(y, m, 1); setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`); }} aria-label="Próximo mês"><ChevronRight size={17}/></button></div>; }
 
 export function Field({ label, children, wide = false, hint }: { label: string; children: ReactNode; wide?: boolean; hint?: string }) { return <label className={`form-field ${wide ? 'field-wide' : ''}`}><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>; }
@@ -152,7 +127,3 @@ export function EmptyState({ icon: Icon = FolderOpen, title, text, action }: { i
 
 export function TableEmpty({ text }: { text: string }) { return <div className="table-empty">{text}</div>; }
 
-export function StatusPill({ status }: { status: Transaction['status'] }) {
-  const map: Record<Transaction['status'], string> = { paid: 'Pago', pending: 'Pendente', received: 'Recebido', receivable: 'A receber', cancelled: 'Cancelado' };
-  return <span className={`status-pill status-${status}`}>{map[status]}</span>;
-}

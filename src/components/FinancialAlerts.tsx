@@ -4,7 +4,7 @@ import { db } from '../lib/db';
 import { getCategorySpend, getPatrimony, getReserveBalances } from '../lib/finance';
 import { FINANCIAL_START_MONTH } from '../lib/calculations';
 import { money, monthBR, today } from '../lib/format';
-import type { Snapshot } from '../app/types';
+import type { Snapshot } from '../types';
 
 type AlertItem = { id: string; tone: 'warning' | 'danger' | 'success'; title: string; detail: string };
 

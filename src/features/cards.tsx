@@ -1,42 +1,14 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
+import { ArrowRight, CalendarDays, CreditCard, Plus, ShieldCheck, Wallet, Pencil, Trash2 } from 'lucide-react';
+import { db } from '../lib/db';
+import { dateBR, fromCents, money, monthBR, today, toCents } from '../lib/format';
+import { calculatePersonalExpenseShareCents, isMonthInAccountingPeriod } from '../lib/calculations';
+import { getCardMetrics, getInstallmentsForMonth } from '../lib/finance';
 import {
-  Activity, ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, CalendarDays,
-  CalendarRange, Check, ChevronLeft, ChevronRight, CreditCard, Download, Eye, EyeOff, FileBarChart,
-  FileText, FolderOpen, Gauge, Goal, HandCoins, Landmark, Layers3, LayoutDashboard, Menu, Plus,
-  Search, Settings, ShieldCheck, Smartphone, Target, TrendingDown, TrendingUp, Wallet, X, Upload, Pencil,
-  PiggyBank, Receipt, CircleHelp, Trash2, Undo2, Redo2, ShoppingBag, Repeat2, GitCompareArrows, Copy,
-} from 'lucide-react';
-import { db, initializeDatabase } from '../lib/db';
-import { dateBR, daysInMonth, firstUsageMonth, fromCents, makeId, money, monthBR, today, toCents } from '../lib/format';
-import { calculatePersonalExpenseShareCents, isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses, shouldHideDebtorPurchaseFromMovements } from '../lib/calculations';
-import {
-  getAccountBalances, getCardMetrics, getCategorySpend, getDebtorMetrics, getInstallmentsForMonth,
-  getMonthSummary, getPatrimony, getReserveBalances,
-} from '../lib/finance';
-import {
-  clearTestData, createCardPurchase, createDebtor, createTransfer, createWishlistPurchase, decryptBackup,
-  deleteAccount, deleteCard, deleteCategory, deleteDebtor, deleteDebtorPayment, deleteInvoicePayment,
-  deletePurchase, deleteReserve, deleteReserveMovement, deleteTransaction, deleteTransfer, deleteWishlistPurchase, encryptBackup, exportBackup, moveReserve, saveReserveClosing,
-  payInvoice, processReserveYields, receiveDebtorPayment, restoreBackup, saveAccount, saveCard, saveReserve, saveTransaction, saveWishlistInitialBalance, importPurchasesFromJson, updateCardPurchase, updateDebtor, syncRecurringTransactions,
+  createCardPurchase, deleteCard, deleteInvoicePayment, deletePurchase, payInvoice, saveCard, updateCardPurchase,
 } from '../lib/operations';
-import type {
-  Account,
-  Card,
-  Category,
-  Debtor,
-  DebtorPayment,
-  Installment,
-  InvoicePayment,
-  PageKey,
-  Purchase,
-  Reserve,
-  ReserveClosing,
-  ReserveMovement,
-  Transaction,
-  Transfer,
-  WishlistPurchase,
-} from '../types';
-import type { CommonProps, Snapshot } from "../app/types";
+import type { Card, Installment, InvoicePayment, Purchase, Transaction } from '../types';
+import type { CommonProps, Snapshot } from "../types";
 import { DebtLinksEditor } from "../components/forms/DebtLinksEditor";
 import type { DebtLinkDraft } from "../components/forms/DebtLinksEditor";
 import { Button, Field, Modal, MoneyInput, MonthSelector, PageHeading, Panel, PanelHeader, StatCard, TableEmpty } from "../components/ui";
@@ -47,7 +19,7 @@ export function CardsPage({ data, showValues, act, revision, onOpenCardPurchases
   const [modal, setModal] = useState<'card' | 'purchase' | null>(null);
   const [editingCard, setEditingCard] = useState<Card | null>(null);
   useEffect(() => { getCardMetrics().then(setMetrics); }, [revision]);
-  return <><PageHeading eyebrow="CRÉDITO" title="Seus cartões" description="Limites, utilização e compras de crédito centralizados em um só lugar." action={<div className="inline-actions"><Button variant="secondary" onClick={() => setModal('purchase')}><Plus size={16}/> Nova compra</Button><Button onClick={() => { setEditingCard(null); setModal('card'); }}><CreditCard size={16}/> Adicionar cartão</Button></div>}/><div className="cards-overview-grid">{metrics.map(({ card, usedCents, availableCents, nextInvoiceCents }) => <div className="credit-card-visual" style={{ background: `linear-gradient(125deg, ${card.color}, #3b176c)` }} key={card.id} role="button" tabIndex={0} aria-label={`Ver compras de ${card.name}`} onClick={() => onOpenCardPurchases(card.id)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onOpenCardPurchases(card.id); } }}><div className="credit-card-line"><span>NEXO</span><span>••••</span></div><div className="credit-chip"><span/></div><div className="credit-name"><small>{card.institution}</small><strong>{card.name}</strong></div><div className="credit-card-footer"><div><small>DISPONÍVEL</small><strong>{showValues ? money(availableCents) : '••••••'}</strong></div><div><small>FATURA DO MÊS</small><strong>{showValues ? money(nextInvoiceCents) : '••••'}</strong></div></div><div className="card-limit-line"><div style={{ width: `${card.limitCents ? Math.min(100, usedCents / card.limitCents * 100) : 0}%` }}/></div><div className="credit-details"><span>Limite total {showValues ? money(card.limitCents) : '••••'}</span><span>Utilizado {showValues ? money(usedCents) : '••••'}</span></div></div>)}</div><Panel><PanelHeader title="Cartões cadastrados" subtitle="O limite utilizado considera parcelas ainda não liberadas pelo pagamento da fatura."/><div className="table-scroll"><table><thead><tr><th>CARTÃO</th><th>INSTITUIÇÃO</th><th>TIPO</th><th>FECHAMENTO</th><th>VENCIMENTO</th><th>LIMITE</th><th>DISPONÍVEL</th><th></th></tr></thead><tbody>{metrics.map(({ card, usedCents, availableCents }) => <tr key={card.id}><td><button className="invoice-card-name-link" onClick={() => onOpenCardPurchases(card.id)}>{card.name}</button></td><td>{card.institution}</td><td><span className="status-pill status-received">Crédito</span></td><td>Dia {card.closingDay}</td><td>Dia {card.dueDay}</td><td>{showValues ? money(card.limitCents) : '••••'}</td><td className="positive">{showValues ? money(availableCents) : '••••'}</td><td><div className="row-actions"><Button size="small" variant="secondary" onClick={() => { setEditingCard(card); setModal('card'); }}>Editar</Button><button className="icon-button mini danger-icon" title="Excluir cartão e compras vinculadas" onClick={() => { void act(() => deleteCard(card.id), 'Cartão e compras vinculadas removidos.'); }}><Trash2 size={14}/></button></div></td></tr>)}</tbody></table>{!metrics.length && <TableEmpty text="Cadastre seu primeiro cartão para acompanhar o limite."/>}</div></Panel>{modal === 'card' && <CardModal data={data} editing={editingCard} onClose={() => { setModal(null); setEditingCard(null); }} act={act}/>}{modal === 'purchase' && <PurchaseModal data={data} privateSectionsUnlocked={privateSectionsUnlocked} onClose={() => setModal(null)} act={act}/>}</>;
+  return <><PageHeading eyebrow="CRÉDITO" title="Seus cartões" description="Limites, utilização e compras de crédito centralizados em um só lugar." action={<div className="inline-actions"><Button variant="secondary" onClick={() => setModal('purchase')}><Plus size={16}/> Nova compra</Button><Button onClick={() => { setEditingCard(null); setModal('card'); }}><CreditCard size={16}/> Adicionar cartão</Button></div>}/><div className="cards-overview-grid">{metrics.map(({ card, usedCents, availableCents, nextInvoiceCents }) => <div className="credit-card-visual" style={{ background: `linear-gradient(125deg, ${card.color}, #3b176c)` }} key={card.id} role="button" tabIndex={0} aria-label={`Ver compras de ${card.name}`} onClick={() => onOpenCardPurchases(card.id)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onOpenCardPurchases(card.id); } }}><div className="credit-card-line"><span>NEXO</span><span>••••</span></div><div className="credit-chip"><span/></div><div className="credit-name"><small>{card.institution}</small><strong>{card.name}</strong></div><div className="credit-card-footer"><div><small>DISPONÍVEL</small><strong>{showValues ? money(availableCents) : '••••••'}</strong></div><div><small>FATURA DO MÊS</small><strong>{showValues ? money(nextInvoiceCents) : '••••'}</strong></div></div><div className="card-limit-line"><div style={{ width: `${card.limitCents ? Math.min(100, usedCents / card.limitCents * 100) : 0}%` }}/></div><div className="credit-details"><span>Limite total {showValues ? money(card.limitCents) : '••••'}</span><span>Utilizado {showValues ? money(usedCents) : '••••'}</span></div></div>)}</div><Panel><PanelHeader title="Cartões cadastrados" subtitle="O limite utilizado considera parcelas ainda não liberadas pelo pagamento da fatura."/><div className="table-scroll"><table><thead><tr><th>CARTÃO</th><th>INSTITUIÇÃO</th><th>TIPO</th><th>FECHAMENTO</th><th>VENCIMENTO</th><th>LIMITE</th><th>DISPONÍVEL</th><th></th></tr></thead><tbody>{metrics.map(({ card, availableCents }) => <tr key={card.id}><td><button className="invoice-card-name-link" onClick={() => onOpenCardPurchases(card.id)}>{card.name}</button></td><td>{card.institution}</td><td><span className="status-pill status-received">Crédito</span></td><td>Dia {card.closingDay}</td><td>Dia {card.dueDay}</td><td>{showValues ? money(card.limitCents) : '••••'}</td><td className="positive">{showValues ? money(availableCents) : '••••'}</td><td><div className="row-actions"><Button size="small" variant="secondary" onClick={() => { setEditingCard(card); setModal('card'); }}>Editar</Button><button className="icon-button mini danger-icon" title="Excluir cartão e compras vinculadas" onClick={() => { void act(() => deleteCard(card.id), 'Cartão e compras vinculadas removidos.'); }}><Trash2 size={14}/></button></div></td></tr>)}</tbody></table>{!metrics.length && <TableEmpty text="Cadastre seu primeiro cartão para acompanhar o limite."/>}</div></Panel>{modal === 'card' && <CardModal data={data} editing={editingCard} onClose={() => { setModal(null); setEditingCard(null); }} act={act}/>}{modal === 'purchase' && <PurchaseModal data={data} privateSectionsUnlocked={privateSectionsUnlocked} onClose={() => setModal(null)} act={act}/>}</>;
 }
 
 export function CardModal({ data, editing, onClose, act }: { data: Snapshot; editing: Card | null; onClose: () => void; act: CommonProps['act'] }) {

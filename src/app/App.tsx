@@ -1,43 +1,15 @@
 import HeaderClock from './HeaderClock';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react';
-import {
-  Activity, ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, CalendarDays,
-  CalendarRange, Check, ChevronLeft, ChevronRight, CreditCard, Download, Eye, EyeOff, FileBarChart,
-  FileText, FolderOpen, Gauge, Goal, HandCoins, Landmark, Layers3, LayoutDashboard, Menu, Plus,
-  Search, Settings, ShieldCheck, Smartphone, Target, TrendingDown, TrendingUp, Wallet, X, Upload, Pencil,
-  PiggyBank, Receipt, CircleHelp, Trash2, Undo2, Redo2, ShoppingBag, GitCompareArrows, Copy,
-} from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Check, ChevronRight, Eye, EyeOff, Menu, Settings, ShieldCheck, X, CircleHelp, Undo2, Redo2 } from 'lucide-react';
 import { db, initializeDatabase } from '../lib/db';
-import { dateBR, daysInMonth, firstUsageMonth, fromCents, makeId, money, monthBR, today, toCents } from '../lib/format';
-import {
-  clearTestData, createCardPurchase, createDebtor, createTransfer, createWishlistPurchase, decryptBackup,
-  deleteAccount, deleteCard, deleteCategory, deleteDebtor, deleteDebtorPayment, deleteInvoicePayment,
-  deletePurchase, deleteReserve, deleteReserveMovement, deleteTransaction, deleteTransfer, deleteWishlistPurchase, encryptBackup, exportBackup, moveReserve, saveReserveClosing,
-  payInvoice, processMercadoPagoYields, processReserveYields, receiveDebtorPayment, restoreBackup, saveAccount, saveCard, saveReserve, saveTransaction, saveWishlistInitialBalance, importPurchasesFromJson, updateCardPurchase, updateDebtor, syncRecurringTransactions,
-} from '../lib/operations';
+import { firstUsageMonth } from '../lib/format';
+import { processMercadoPagoYields, processReserveYields, syncRecurringTransactions } from '../lib/operations';
 import { FinancialCalendarPage, MonthComparisonPage } from '../features/extras';
-import type {
-  Account,
-  Card,
-  Category,
-  Debtor,
-  DebtorPayment,
-  Installment,
-  InvoicePayment,
-  PageKey,
-  Purchase,
-  Reserve,
-  ReserveClosing,
-  ReserveMovement,
-  Transaction,
-  Transfer,
-  WishlistPurchase,
-} from '../types';
-import { addPersistentHistory, captureHistorySnapshot, restoreHistorySnapshot } from "./history";
-import type { HistorySnapshot } from "./history";
+import type { PageKey, Snapshot } from '../types';
+import { addPersistentHistory, captureHistorySnapshot, restoreHistorySnapshot } from "../lib/history";
+import type { HistorySnapshot } from "../lib/history";
 import { navGroups, pageTitles } from "./navigation";
-import { PRIVATE_SECTIONS_SESSION_KEY } from "./privateSections";
-import type { Snapshot } from "./types";
+import { PRIVATE_SECTIONS_STORAGE_KEY } from "../lib/privateSections";
 import { AccountsPage } from "../features/accounts";
 import { CardsPage, InstallmentsPage, InvoicesPage } from "../features/cards";
 import { CategoriesPage } from "../features/categories";
@@ -67,18 +39,18 @@ export default function App() {
   const [privacyNotice, setPrivacyNotice] = useState(false);
   const [privateSectionsUnlocked, setPrivateSectionsUnlocked] = useState(() => {
     try {
-      if (window.localStorage.getItem(PRIVATE_SECTIONS_SESSION_KEY) === 'true') return true;
+      if (window.localStorage.getItem(PRIVATE_SECTIONS_STORAGE_KEY) === 'true') return true;
       // Migrate an unlock from the previous tab-only storage to persistent browser storage.
-      if (window.sessionStorage.getItem(PRIVATE_SECTIONS_SESSION_KEY) === 'true') {
-        window.localStorage.setItem(PRIVATE_SECTIONS_SESSION_KEY, 'true');
-        window.sessionStorage.removeItem(PRIVATE_SECTIONS_SESSION_KEY);
+      if (window.sessionStorage.getItem(PRIVATE_SECTIONS_STORAGE_KEY) === 'true') {
+        window.localStorage.setItem(PRIVATE_SECTIONS_STORAGE_KEY, 'true');
+        window.sessionStorage.removeItem(PRIVATE_SECTIONS_STORAGE_KEY);
         return true;
       }
       return false;
     } catch { return false; }
   });
   const [toast, setToast] = useState<{ message: string; kind: 'success' | 'error' } | null>(null);
-  const [query, setQuery] = useState('');
+  const [query] = useState('');
   const historyRef = useRef<{ before: HistorySnapshot; after: HistorySnapshot } | null>(null);
   const historyPosition = useRef<'before' | 'after'>('after');
   const historyBusy = useRef(false);
@@ -145,6 +117,7 @@ export default function App() {
         try {
           const after = await captureHistorySnapshot();
           if (JSON.stringify(before) !== JSON.stringify(after)) {
+            await addPersistentHistory(before, after).catch((historyError) => console.error('Não foi possível salvar o histórico persistente.', historyError));
             historyRef.current = { before, after };
             historyPosition.current = 'after';
             setCanUndo(true);
@@ -200,9 +173,9 @@ export default function App() {
   };
   const updatePrivateSectionsAccess = (enabled: boolean) => {
     try {
-      if (enabled) window.localStorage.setItem(PRIVATE_SECTIONS_SESSION_KEY, 'true');
-      else window.localStorage.removeItem(PRIVATE_SECTIONS_SESSION_KEY);
-      window.sessionStorage.removeItem(PRIVATE_SECTIONS_SESSION_KEY);
+      if (enabled) window.localStorage.setItem(PRIVATE_SECTIONS_STORAGE_KEY, 'true');
+      else window.localStorage.removeItem(PRIVATE_SECTIONS_STORAGE_KEY);
+      window.sessionStorage.removeItem(PRIVATE_SECTIONS_STORAGE_KEY);
     } catch { /* The in-memory access state still works for this open page. */ }
     setPrivateSectionsUnlocked(enabled);
     if (!enabled && (page === 'debtors' || page === 'wishlist')) setPage('dashboard');
@@ -255,7 +228,7 @@ export default function App() {
         <footer className="app-footer"><span>© {new Date().getFullYear()} Nexo</span><span><ShieldCheck size={13}/> Seus dados financeiros não saem do navegador.</span></footer>
       </main>
       {toast && <div className={`action-toast ${toast.kind}`} role="status">{toast.kind === "success" ? <Check size={16}/> : <CircleHelp size={16}/>}<span>{toast.message}</span></div>}
-      {privacyNotice && <div className="notice-banner"><div className="notice-icon"><ShieldCheck size={19}/></div><div><strong>Seus dados ficam no seu dispositivo</strong><p>O Nexo usa o armazenamento do navegador. Limpar os dados do site pode apagar suas informações. Faça backups periódicos em Configurações.</p></div><button className="btn btn-secondary btn-small" onClick={() => { void act(() => db.settings.put({ key: 'privacyNoticeDismissed', value: true }), 'Aviso dispensado.'); setPrivacyNotice(false); }}>Entendi</button></div>}
+      {privacyNotice && <div className="notice-banner"><div className="notice-icon"><ShieldCheck size={19}/></div><div><strong>Seus dados ficam no seu dispositivo</strong><p>O Nexo usa o armazenamento do navegador. Limpar os dados do site pode apagar suas informações. Faça backups periódicos em Configurações.</p></div><button className="btn btn-secondary btn-small" onClick={() => { setPrivacyNotice(false); void db.settings.put({ key: 'privacyNoticeDismissed', value: true }).catch((error) => console.error('Não foi possível salvar a preferência do aviso.', error)); }}>Entendi</button></div>}
     </div>
   );
 }

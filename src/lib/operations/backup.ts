@@ -1,13 +1,12 @@
-import { db, initializeDatabase } from '../db';
-import { allocateInvoicePayment, calculateDailyCdiRate, calculateDailyReserveRate, calculateReserveWithdrawalImpactCents, calculateUnpaidCardCommitmentCents, isBrazilBankBusinessDay, isMonthInAccountingPeriod, mergeBackupRecords, splitInstallmentCents, FINANCIAL_START_MONTH, isTransactionVisibleByDate } from '../calculations';
+import { db, DB_TABLES } from '../db';
+import { mergeBackupRecords } from '../calculations';
+
+/** Versão do formato do arquivo de backup (acompanha a versão do schema do Dexie). */
+export const BACKUP_SCHEMA_VERSION = 5;
 
 export async function exportBackup() {
-  const tables = [
-    'categories', 'accounts', 'cards', 'transactions', 'purchases', 'installments', 'invoicePayments', 'transfers',
-    'debtors', 'debtorPayments', 'reserves', 'reserveMovements', 'reserveClosings', 'monthlyBudgets', 'months', 'investments',
-    'investmentMovements', 'cdiRates', 'cdiAccruals', 'settings', 'wishlistPurchases', 'recurringTransactions', 'transactionTemplates', 'auditLogs',
-  ] as const;
-  const payload: Record<string, unknown> = { app: 'Nexo', schemaVersion: 5, exportedAt: new Date().toISOString() };
+  const tables = DB_TABLES;
+  const payload: Record<string, unknown> = { app: 'Nexo', schemaVersion: BACKUP_SCHEMA_VERSION, exportedAt: new Date().toISOString() };
   for (const table of tables) payload[table] = await db.table(table).toArray();
   return payload;
 }
@@ -17,12 +16,8 @@ export async function restoreBackup(payload: unknown, replace = false) {
     throw new Error('Arquivo de backup inválido ou versão não suportada.');
   }
   const schemaVersion = (payload as { schemaVersion?: number }).schemaVersion;
-  if (schemaVersion !== 1 && schemaVersion !== 2 && schemaVersion !== 3 && schemaVersion !== 4 && schemaVersion !== 5) throw new Error('Arquivo de backup inválido ou versão não suportada.');
-  const tables = [
-    'categories', 'accounts', 'cards', 'transactions', 'purchases', 'installments', 'invoicePayments', 'transfers',
-    'debtors', 'debtorPayments', 'reserves', 'reserveMovements', 'reserveClosings', 'monthlyBudgets', 'months', 'investments',
-    'investmentMovements', 'cdiRates', 'cdiAccruals', 'settings', 'wishlistPurchases', 'recurringTransactions', 'transactionTemplates', 'auditLogs',
-  ] as const;
+  if (typeof schemaVersion !== 'number' || !Number.isInteger(schemaVersion) || schemaVersion < 1 || schemaVersion > BACKUP_SCHEMA_VERSION) throw new Error('Arquivo de backup inválido ou versão não suportada.');
+  const tables = DB_TABLES;
   const data = payload as Record<string, unknown>;
   for (const table of tables) {
     if (table === 'wishlistPurchases' && data[table] === undefined && schemaVersion === 1) data[table] = [];

@@ -1,3 +1,5 @@
+import { FINANCIAL_START_MONTH } from './calculations';
+
 export const money = (cents: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format((cents || 0) / 100);
 export const dateBR = (date?: string) => date ? new Intl.DateTimeFormat('pt-BR').format(new Date(`${date}T12:00:00`)) : '—';
 export const monthBR = (month: string) => {
@@ -15,7 +17,7 @@ export const today = () => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 };
 export const thisMonth = () => today().slice(0, 7);
-export const firstUsageMonth = () => thisMonth() < '2026-12' ? '2026-12' : thisMonth();
+export const firstUsageMonth = () => thisMonth() < FINANCIAL_START_MONTH ? FINANCIAL_START_MONTH : thisMonth();
 export const makeId = () => crypto.randomUUID();
 export const monthOffset = (month: string, offset: number) => {
   const [year, m] = month.split('-').map(Number);

@@ -1,5 +1,5 @@
-import { db, initializeDatabase } from '../db';
-import { daysInMonth, makeId, monthOffset, today } from '../format';
+import { db } from '../db';
+import { makeId } from '../format';
 
 export const WISHLIST_INITIAL_KEY = 'wishlistInitialCents';
 

@@ -1,21 +1,12 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react';
-import {
-  Activity, ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, CalendarDays,
-  CalendarRange, Check, ChevronLeft, ChevronRight, CreditCard, Download, Eye, EyeOff, FileBarChart,
-  FileText, FolderOpen, Gauge, Goal, HandCoins, Landmark, Layers3, LayoutDashboard, Menu, Plus,
-  Search, Settings, ShieldCheck, Smartphone, Target, TrendingDown, TrendingUp, Wallet, X, Upload, Pencil,
-  PiggyBank, Receipt, CircleHelp, Trash2, Undo2, Redo2, ShoppingBag, Repeat2, GitCompareArrows, Copy,
-} from 'lucide-react';
-import { dateBR, daysInMonth, firstUsageMonth, fromCents, makeId, money, monthBR, today, toCents } from '../lib/format';
-import {
-  getAccountBalances, getCardMetrics, getCategorySpend, getDebtorMetrics, getInstallmentsForMonth,
-  getMonthSummary, getPatrimony, getReserveBalances,
-} from '../lib/finance';
-import type { CommonProps } from "../app/types";
+import { useEffect, useState } from 'react';
+import { Activity } from 'lucide-react';
+import { money, monthBR } from '../lib/format';
+import { getMonthSummary } from '../lib/finance';
+import type { CommonProps } from "../types";
 import { MonthSelector, PageHeading, Panel, PanelHeader } from "../components/ui";
 import { addMonths } from "../lib/month";
 
-export function ForecastPage({ data, month, setMonth, showValues, revision }: CommonProps) {
+export function ForecastPage({ month, setMonth, showValues, revision }: CommonProps) {
   const [rows, setRows] = useState<Array<{ month: string; income: number; expense: number; installments: number; reserves: number; monthlyFree: number; balance: number }>>([]);
   useEffect(() => {
     let active = true;

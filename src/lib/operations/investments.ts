@@ -1,7 +1,7 @@
-import { db, initializeDatabase } from '../db';
-import { daysInMonth, makeId, monthOffset, today } from '../format';
-import { allocateInvoicePayment, calculateDailyCdiRate, calculateDailyReserveRate, calculateReserveWithdrawalImpactCents, calculateUnpaidCardCommitmentCents, isBrazilBankBusinessDay, isMonthInAccountingPeriod, mergeBackupRecords, splitInstallmentCents, FINANCIAL_START_MONTH, isTransactionVisibleByDate } from '../calculations';
-import type { Account, Card, CdiRate, Debtor, Investment, Reserve, ReserveClosing, Transaction, RecurringTransaction, RecurringFrequency, TransactionTemplate } from '../../types';
+import { db } from '../db';
+import { makeId } from '../format';
+import { calculateDailyCdiRate } from '../calculations';
+import type { CdiRate, Investment } from '../../types';
 
 export async function createInvestment(input: Omit<Investment, 'id' | 'balanceCents' | 'createdAt'>) {
   if (!input.name.trim() || input.initialCents < 0 || input.cdiPercent <= 0) throw new Error('Confira nome, valor inicial e percentual do CDI.');

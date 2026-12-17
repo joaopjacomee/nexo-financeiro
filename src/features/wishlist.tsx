@@ -1,37 +1,10 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react';
-import {
-  Activity, ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, CalendarDays,
-  CalendarRange, Check, ChevronLeft, ChevronRight, CreditCard, Download, Eye, EyeOff, FileBarChart,
-  FileText, FolderOpen, Gauge, Goal, HandCoins, Landmark, Layers3, LayoutDashboard, Menu, Plus,
-  Search, Settings, ShieldCheck, Smartphone, Target, TrendingDown, TrendingUp, Wallet, X, Upload, Pencil,
-  PiggyBank, Receipt, CircleHelp, Trash2, Undo2, Redo2, ShoppingBag, Repeat2, GitCompareArrows, Copy,
-} from 'lucide-react';
-import { db, initializeDatabase } from '../lib/db';
-import { dateBR, daysInMonth, firstUsageMonth, fromCents, makeId, money, monthBR, today, toCents } from '../lib/format';
-import {
-  clearTestData, createCardPurchase, createDebtor, createTransfer, createWishlistPurchase, decryptBackup,
-  deleteAccount, deleteCard, deleteCategory, deleteDebtor, deleteDebtorPayment, deleteInvoicePayment,
-  deletePurchase, deleteReserve, deleteReserveMovement, deleteTransaction, deleteTransfer, deleteWishlistPurchase, encryptBackup, exportBackup, moveReserve, saveReserveClosing,
-  payInvoice, processReserveYields, receiveDebtorPayment, restoreBackup, saveAccount, saveCard, saveReserve, saveTransaction, saveWishlistInitialBalance, importPurchasesFromJson, updateCardPurchase, updateDebtor, syncRecurringTransactions,
-} from '../lib/operations';
-import type {
-  Account,
-  Card,
-  Category,
-  Debtor,
-  DebtorPayment,
-  Installment,
-  InvoicePayment,
-  PageKey,
-  Purchase,
-  Reserve,
-  ReserveClosing,
-  ReserveMovement,
-  Transaction,
-  Transfer,
-  WishlistPurchase,
-} from '../types';
-import type { CommonProps } from "../app/types";
+import { useEffect, useState } from 'react';
+import { Check, Plus, Target, Wallet, Trash2, ShoppingBag } from 'lucide-react';
+import { db } from '../lib/db';
+import { dateBR, fromCents, money, today, toCents } from '../lib/format';
+import { createWishlistPurchase, deleteWishlistPurchase, saveWishlistInitialBalance } from '../lib/operations';
+import type { WishlistPurchase } from '../types';
+import type { CommonProps } from "../types";
 import { Button, Field, MoneyInput, PageHeading, Panel, PanelHeader, StatCard, TableEmpty } from "../components/ui";
 
 export function WishlistPage({ showValues, revision, act }: CommonProps) {

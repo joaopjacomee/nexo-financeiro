@@ -1,7 +1,7 @@
-import { db, initializeDatabase } from '../db';
-import { daysInMonth, makeId, monthOffset, today } from '../format';
+import { db } from '../db';
+import { makeId, today } from '../format';
 import { calculateDailyReserveRate, calculateReserveAccountImpactCents, FINANCIAL_START_MONTH, isBrazilBankBusinessDay, isExpenseInAccountingPeriod } from '../calculations';
-import type { Account, Card, CdiRate, Debtor, Investment, Reserve, ReserveClosing, Transaction, RecurringTransaction, RecurringFrequency, TransactionTemplate } from '../../types';
+import type { Account, Transaction } from '../../types';
 
 const MERCADO_PAGO_ANNUAL_RATE = 14.33;
 const MERCADO_PAGO_YIELD_NOTES = 'Rendimento automático do MercadoPago · 14,33% ao ano em 252 dias úteis.';

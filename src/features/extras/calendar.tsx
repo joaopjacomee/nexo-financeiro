@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Bookmark, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, GitCompareArrows, Plus, Repeat2, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CalendarDays } from 'lucide-react';
 import { db } from '../../lib/db';
-import { dateBR, fromCents, money, monthBR, today, toCents } from '../../lib/format';
-import { getCategorySpend, getInstallmentsForMonth, getMonthSummary } from '../../lib/finance';
+import { dateBR, money, today } from '../../lib/format';
+import { getInstallmentsForMonth } from '../../lib/finance';
 import { calculatePersonalExpenseShareCents, isTransactionVisibleByDate } from '../../lib/calculations';
 import { Heading, MonthControl, Panel } from "./kit";
 import type { ExtraProps } from "./kit";

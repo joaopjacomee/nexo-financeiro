@@ -7,6 +7,16 @@ import type {
   Setting, Transaction, Transfer, WishlistPurchase, RecurringTransaction, TransactionTemplate, AuditLog,
 } from '../types';
 
+/** Tabelas incluídas no desfazer/refazer. `auditLogs` fica de fora porque é o próprio histórico. */
+export const HISTORY_TABLES = [
+  'categories', 'accounts', 'cards', 'transactions', 'purchases', 'installments', 'invoicePayments', 'transfers',
+  'debtors', 'debtorPayments', 'reserves', 'reserveMovements', 'reserveClosings', 'monthlyBudgets', 'months', 'investments',
+  'investmentMovements', 'cdiRates', 'cdiAccruals', 'settings', 'wishlistPurchases', 'recurringTransactions', 'transactionTemplates',
+] as const;
+
+/** Todas as tabelas: usadas por backup, restauração e limpeza de dados de teste. */
+export const DB_TABLES = [...HISTORY_TABLES, 'auditLogs'] as const;
+
 class NexoDatabase extends Dexie {
   categories!: Table<Category, string>;
   accounts!: Table<Account, string>;

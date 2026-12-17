@@ -7,7 +7,7 @@ import { addMonths } from '../lib/month';
 import { daysInMonth, monthBR, money, today } from '../lib/format';
 import { FINANCIAL_START_MONTH, isExpenseInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorPurchaseFromMovements } from '../lib/calculations';
 import type { Category, Debtor } from '../types';
-import type { CommonProps } from '../app/types';
+import type { CommonProps } from '../types';
 import { MonthSelector, PageHeading, Panel, PanelHeader, StatCard } from '../components/ui';
 
 type InsightState = {

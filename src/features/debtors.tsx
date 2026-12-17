@@ -1,41 +1,11 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react';
-import {
-  Activity, ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, CalendarDays,
-  CalendarRange, Check, ChevronLeft, ChevronRight, CreditCard, Download, Eye, EyeOff, FileBarChart,
-  FileText, FolderOpen, Gauge, Goal, HandCoins, Landmark, Layers3, LayoutDashboard, Menu, Plus,
-  Search, Settings, ShieldCheck, Smartphone, Target, TrendingDown, TrendingUp, Wallet, X, Upload, Pencil,
-  PiggyBank, Receipt, CircleHelp, Trash2, Undo2, Redo2, ShoppingBag, Repeat2, GitCompareArrows, Copy,
-} from 'lucide-react';
-import { db, initializeDatabase } from '../lib/db';
-import { dateBR, daysInMonth, firstUsageMonth, fromCents, makeId, money, monthBR, today, toCents } from '../lib/format';
-import {
-  getAccountBalances, getCardMetrics, getCategorySpend, getDebtorMetrics, getInstallmentsForMonth,
-  getMonthSummary, getPatrimony, getReserveBalances,
-} from '../lib/finance';
-import {
-  clearTestData, createCardPurchase, createDebtor, createTransfer, createWishlistPurchase, decryptBackup,
-  deleteAccount, deleteCard, deleteCategory, deleteDebtor, deleteDebtorPayment, deleteInvoicePayment,
-  deletePurchase, deleteReserve, deleteReserveMovement, deleteTransaction, deleteTransfer, deleteWishlistPurchase, encryptBackup, exportBackup, moveReserve, saveReserveClosing,
-  payInvoice, processReserveYields, receiveDebtorPayment, restoreBackup, saveAccount, saveCard, saveReserve, saveTransaction, saveWishlistInitialBalance, importPurchasesFromJson, updateCardPurchase, updateDebtor, syncRecurringTransactions,
-} from '../lib/operations';
-import type {
-  Account,
-  Card,
-  Category,
-  Debtor,
-  DebtorPayment,
-  Installment,
-  InvoicePayment,
-  PageKey,
-  Purchase,
-  Reserve,
-  ReserveClosing,
-  ReserveMovement,
-  Transaction,
-  Transfer,
-  WishlistPurchase,
-} from '../types';
-import type { CommonProps, Snapshot } from "../app/types";
+import { Fragment, useEffect, useState } from 'react';
+import { Activity, ArrowDownLeft, CreditCard, HandCoins, Plus, Pencil, PiggyBank, Trash2 } from 'lucide-react';
+import { db } from '../lib/db';
+import { dateBR, fromCents, money, today, toCents } from '../lib/format';
+import { getDebtorMetrics } from '../lib/finance';
+import { createDebtor, deleteDebtor, deleteDebtorPayment, receiveDebtorPayment, updateDebtor } from '../lib/operations';
+import type { Debtor, DebtorPayment, Transaction } from '../types';
+import type { CommonProps, Snapshot } from "../types";
 import { Button, EmptyState, Field, Modal, MoneyInput, PageHeading, Panel, PanelHeader, StatCard } from "../components/ui";
 import { suggestFirstInvoiceMonth } from "../lib/month";
 

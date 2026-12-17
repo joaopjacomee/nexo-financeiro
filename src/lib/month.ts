@@ -1,6 +1,8 @@
 import type { Card } from "../types";
+import { monthOffset } from "./format";
 
-export function addMonths(month: string, offset: number) { const [year,m] = month.split("-").map(Number); const date = new Date(year,m-1+offset,1); return date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0"); }
+/** Alias de `monthOffset`: mantém uma única implementação da aritmética de meses. */
+export const addMonths = monthOffset;
 
 export function suggestFirstInvoiceMonth(purchaseDate: string, card?: Card) {
  const purchasedMonth=purchaseDate.slice(0,7);

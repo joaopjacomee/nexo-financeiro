@@ -1,4 +1,4 @@
-import { db, initializeDatabase } from '../db';
+import { db } from '../db';
 
 export async function deleteDebtor(debtorId: string, removeLinkedPurchase = true) {
   const debtor = await db.debtors.get(debtorId);

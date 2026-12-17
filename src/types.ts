@@ -92,3 +92,11 @@ export interface AuditLog { id: ID; createdAt: string; summary: string; changes:
 export interface Setting { key: string; value: unknown; }
 
 export type PageKey = 'dashboard' | 'months' | 'calendar' | 'transactions' | 'comparison' | 'categories' | 'accounts' | 'cards' | 'invoices' | 'installments' | 'debtors' | 'reserves' | 'reports' | 'forecast' | 'patrimony' | 'settings' | 'wishlist' | 'insights';
+
+/** Dados carregados pelo shell e repassados às páginas. */
+export interface Snapshot {
+  categories: Category[]; accounts: Account[]; cards: Card[]; transactions: Transaction[]; purchases: Purchase[];
+  debtors: Debtor[]; reserves: Reserve[]; months: { id: string; month: string }[];
+}
+
+export type CommonProps = { data: Snapshot; month: string; setMonth: (v: string) => void; showValues: boolean; revision: number; refresh: () => void; act: (action: () => Promise<unknown>, success?: string) => Promise<boolean>; query: string; privateSectionsUnlocked?: boolean };

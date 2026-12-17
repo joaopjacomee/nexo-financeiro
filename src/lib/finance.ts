@@ -1,4 +1,4 @@
-import type { Account, Card, Debtor, Installment, Reserve, ReserveMovement, Transaction } from '../types';
+import type { Account, Card, Debtor, Installment, Reserve, ReserveMovement } from '../types';
 import { db } from './db';
 import { calculateAccountBalanceTotalCents, calculateAvailableCardLimit, calculateFreeCashCents, calculateMonthlyFreeCents, calculatePersonalCardCommitmentCents, calculatePersonalExpenseShareCents, calculatePersonalInstallmentSharesCents, calculateReserveAccountImpactCents, getCreditInstallmentCategoryMonth, calculateUnpaidCardCommitmentCents, FINANCIAL_START_MONTH, isExpenseInAccountingPeriod, isMonthInAccountingPeriod, isTransactionVisibleByDate, shouldHideDebtorInstallmentFromExpenses } from './calculations';
 import { thisMonth, today } from './format';
@@ -116,7 +116,7 @@ export async function getDebtorMetrics() {
   return debtors.map((debtor: Debtor) => {
     const received = payments.filter((payment) => payment.debtorId === debtor.id).reduce((sum, payment) => sum + payment.amountCents, 0);
     const remaining = Math.max(0, debtor.originalCents - received);
-    return { debtor, receivedCents: received, remainingCents: remaining, status: remaining === 0 ? 'Quitado' : debtor.dueDate && debtor.dueDate < new Date().toISOString().slice(0, 10) ? 'Atrasado' : received > 0 ? 'Parcialmente pago' : 'Em aberto' };
+    return { debtor, receivedCents: received, remainingCents: remaining, status: remaining === 0 ? 'Quitado' : debtor.dueDate && debtor.dueDate < today() ? 'Atrasado' : received > 0 ? 'Parcialmente pago' : 'Em aberto' };
   });
 }
 
@@ -220,11 +220,6 @@ export async function getCategorySpend(month: string) {
     const credit = creditByCategory.get(category.id) ?? 0;
     return { category, spentCents: direct + credit };
   }).filter((item) => item.spentCents > 0);
-}
-
-export async function getTransactionsForMonth(month: string): Promise<Transaction[]> {
-  const rows = (await db.transactions.where('month').equals(month).sortBy('date')).filter((item) => isTransactionVisibleByDate(item.date, today()));
-  return rows.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
 }
 
 export async function getInstallmentsForMonth(month: string): Promise<Installment[]> {

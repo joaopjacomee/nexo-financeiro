@@ -1,17 +1,8 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react';
-import {
-  Activity, ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, CalendarDays,
-  CalendarRange, Check, ChevronLeft, ChevronRight, CreditCard, Download, Eye, EyeOff, FileBarChart,
-  FileText, FolderOpen, Gauge, Goal, HandCoins, Landmark, Layers3, LayoutDashboard, Menu, Plus,
-  Search, Settings, ShieldCheck, Smartphone, Target, TrendingDown, TrendingUp, Wallet, X, Upload, Pencil,
-  PiggyBank, Receipt, CircleHelp, Trash2, Undo2, Redo2, ShoppingBag, Repeat2, GitCompareArrows, Copy,
-} from 'lucide-react';
-import { dateBR, daysInMonth, firstUsageMonth, fromCents, makeId, money, monthBR, today, toCents } from '../lib/format';
-import {
-  getAccountBalances, getCardMetrics, getCategorySpend, getDebtorMetrics, getInstallmentsForMonth,
-  getMonthSummary, getPatrimony, getReserveBalances,
-} from '../lib/finance';
-import type { CommonProps } from "../app/types";
+import { useEffect, useState } from 'react';
+import { CreditCard, Landmark, Wallet, PiggyBank } from 'lucide-react';
+import { money } from '../lib/format';
+import { getPatrimony } from '../lib/finance';
+import type { CommonProps } from "../types";
 import { PageHeading, Panel, PanelHeader, StatCard } from "../components/ui";
 
 export function PatrimonyPage({ showValues, revision, privateSectionsUnlocked = false }: CommonProps) {

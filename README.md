@@ -4,12 +4,12 @@ Aplicação de finanças pessoais em React, TypeScript e Vite. Os dados ficam lo
 
 ## Arquitetura
 
-- src/app/: composição do aplicativo, navegação, relógio, estado global e histórico.
-- src/components/ui/: kit visual compartilhado, importado por components/ui.
+- src/app/: composição do aplicativo (shell), navegação, relógio e estado global.
+- src/components/ui/: kit visual compartilhado (botões, painéis, modais, campos).
 - src/components/forms/: formulários compartilhados entre funcionalidades.
 - src/components/charts/: paletas e elementos visuais de gráficos.
 - src/features/: páginas e fluxos por domínio; features/extras/ contém recorrências, calendário, comparativo e modelos.
-- src/lib/: persistência, cálculos, formatação, utilitários e operações. lib/operations/ é dividido por domínio e seu index.ts mantém compatibilidade com imports legados.
+- src/lib/: persistência, cálculos, formatação, histórico (desfazer/refazer e auditoria), seções privadas, utilitários e operações. lib/operations/ é dividido por domínio e seu index.ts mantém compatibilidade com imports legados.
 - src/styles/: tokens, estilos legados em camada isolada e tema atual.
 
 ## Regras de dependência
@@ -23,7 +23,7 @@ Aplicação de finanças pessoais em React, TypeScript e Vite. Os dados ficam lo
 
 ## Dados e regras financeiras
 
-A persistência e os cálculos financeiros são centralizados em src/lib/. Componentes não devem duplicar regras de movimentações, contas, cartões, dívidas, caixinhas ou backups.
+A persistência e os cálculos financeiros são centralizados em src/lib/. Componentes não devem duplicar regras de movimentações, contas, cartões, dívidas, caixinhas ou backups. Devedores e Lista de desejos são ativados localmente pelo código XOTA; esse código controla a interface, não é um mecanismo de segurança.
 
 ## Desenvolvimento e validação
 

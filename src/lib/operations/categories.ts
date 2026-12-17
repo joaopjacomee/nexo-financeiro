@@ -1,4 +1,4 @@
-import { db, initializeDatabase } from '../db';
+import { db } from '../db';
 
 export async function deleteCategory(categoryId: string) {
   const [transactions, purchases, debtors, budgets] = await Promise.all([

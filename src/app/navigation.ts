@@ -1,27 +1,7 @@
 import {
-  Activity, ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, CalendarDays,
-  CalendarRange, Check, ChevronLeft, ChevronRight, CreditCard, Download, Eye, EyeOff, FileBarChart,
-  FileText, FolderOpen, Gauge, Goal, HandCoins, Landmark, Layers3, LayoutDashboard, Menu, Plus,
-  Search, Settings, ShieldCheck, Smartphone, Target, TrendingDown, TrendingUp, Wallet, X, Upload, Pencil,
-  PiggyBank, Receipt, CircleHelp, Trash2, Undo2, Redo2, ShoppingBag, GitCompareArrows, Copy, Sparkles,
+  Activity, ArrowLeftRight, CalendarDays, CalendarRange, CreditCard, FileBarChart, Goal, HandCoins, Landmark, Layers3, LayoutDashboard, Settings, Wallet, Receipt, ShoppingBag, GitCompareArrows, Sparkles,
 } from 'lucide-react';
-import type {
-  Account,
-  Card,
-  Category,
-  Debtor,
-  DebtorPayment,
-  Installment,
-  InvoicePayment,
-  PageKey,
-  Purchase,
-  Reserve,
-  ReserveClosing,
-  ReserveMovement,
-  Transaction,
-  Transfer,
-  WishlistPurchase,
-} from '../types';
+import type { PageKey } from '../types';
 
 export const navGroups: { title: string; items: { key: PageKey; label: string; icon: typeof LayoutDashboard }[] }[] = [
   { title: 'Visão geral', items: [{ key: 'dashboard', label: 'Início', icon: LayoutDashboard }, { key: 'months', label: 'Meses', icon: CalendarRange }, { key: 'calendar', label: 'Calendário financeiro', icon: CalendarDays }] },

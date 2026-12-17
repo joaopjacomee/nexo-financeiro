@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Bookmark, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, GitCompareArrows, Plus, Repeat2, Trash2 } from 'lucide-react';
-import { dateBR, fromCents, money, monthBR, today, toCents } from '../../lib/format';
-import type { Category, Debtor, RecurringFrequency, RecurringTransaction, Transaction, TransactionTemplate } from '../../types';
+import { type ReactNode } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { fromCents, money, toCents } from '../../lib/format';
+import type { Category, Debtor, RecurringFrequency } from '../../types';
 
 export type ExtraData = { categories: Category[]; accounts: Array<{ id: string; name: string }>; cards: Array<{ id: string; name: string }>; debtors: Debtor[] };
 

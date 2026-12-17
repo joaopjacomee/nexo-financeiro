@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Bookmark, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, GitCompareArrows, Plus, Repeat2, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Bookmark, Check, Plus, Trash2 } from 'lucide-react';
 import { db } from '../../lib/db';
-import { dateBR, fromCents, money, monthBR, today, toCents } from '../../lib/format';
-import { deleteRecurringTransaction, deleteTransactionTemplate, saveRecurringTransaction, saveTransaction, saveTransactionTemplate, syncRecurringTransactions } from '../../lib/operations';
-import type { Category, RecurringFrequency, RecurringTransaction, Transaction, TransactionTemplate } from '../../types';
+import { today, toCents } from '../../lib/format';
+import { deleteTransactionTemplate, saveTransaction, saveTransactionTemplate } from '../../lib/operations';
+import type { Transaction, TransactionTemplate } from '../../types';
 import { Heading, MoneyField, Panel, amountText, field } from "./kit";
 import type { ExtraProps } from "./kit";
 

@@ -1,7 +1,7 @@
-import { db, initializeDatabase } from '../db';
-import { daysInMonth, makeId, monthOffset, today } from '../format';
-import { allocateInvoicePayment, calculateDailyCdiRate, calculateDailyReserveRate, calculateReserveWithdrawalImpactCents, calculateUnpaidCardCommitmentCents, isBrazilBankBusinessDay, isMonthInAccountingPeriod, mergeBackupRecords, splitInstallmentCents, FINANCIAL_START_MONTH, isTransactionVisibleByDate } from '../calculations';
-import type { Account, Card, CdiRate, Debtor, Investment, Reserve, ReserveClosing, Transaction, RecurringTransaction, RecurringFrequency, TransactionTemplate } from '../../types';
+import { db } from '../db';
+import { daysInMonth, monthOffset } from '../format';
+import { calculateUnpaidCardCommitmentCents, isMonthInAccountingPeriod, splitInstallmentCents } from '../calculations';
+import type { Transaction } from '../../types';
 
 export async function importPurchasesFromJson(payload: unknown): Promise<{
   importedCount: number;
@@ -48,8 +48,8 @@ export async function importPurchasesFromJson(payload: unknown): Promise<{
     return next.getFullYear() + '-' + String(next.getMonth() + 1).padStart(2, '0');
   };
 
-  const [categories, accounts, cards, existingDebtors] = await Promise.all([
-    db.categories.toArray(), db.accounts.toArray(), db.cards.toArray(), db.debtors.toArray(),
+  const [categories, accounts, cards] = await Promise.all([
+    db.categories.toArray(), db.accounts.toArray(), db.cards.toArray(),
   ]);
   const resolveCategory = (row: Record<string, unknown>, index: number, description: string) => {
     const rawCategory = typeof row.category === 'string' ? row.category.trim()
