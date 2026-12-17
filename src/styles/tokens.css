@@ -1,39 +1,35 @@
 @layer tokens, legacy, theme;
 @layer tokens {
   :root {
-    color-scheme: dark;
-
-    /* Nexo navy + aqua palette */
-    --brand-950: #0B1220;
-    --brand-900: #121D2E;
-    --brand-800: #18263A;
-    --brand-700: #61C3AE;
-    --brand-600: #4CC38A;
-    --brand-500: #8AD8C8;
-    --brand-100: rgba(97, 195, 174, .16);
-    --brand-50: #18263A;
-
-    /* Compatibility aliases used by legacy components. */
+    color-scheme: light;
+    /* Tokens alinhados ao tema claro roxo do Nexo. */
+    --brand-950: #302a40;
+    --brand-900: #393348;
+    --brand-800: #514a61;
+    --brand-700: #7446c4;
+    --brand-600: #8b5cf6;
+    --brand-500: #a78bfa;
+    --brand-100: rgba(139, 92, 246, .12);
+    --brand-50: #f5f0fc;
     --purple: var(--brand-700);
     --purple-2: var(--brand-600);
     --purple-3: var(--brand-500);
     --lavender: var(--brand-50);
-    --green: #4CC38A;
-    --red: #F07E81;
-
-    --text: #EDF3FA;
-    --muted: #A8B8CB;
-    --border: #2A3B52;
-    --surface: #121D2E;
-    --surface-soft: #18263A;
-    --shadow: 0 12px 34px rgba(0, 0, 0, .24);
+    --green: #17865a;
+    --red: #cf536e;
+    --text: #302a40;
+    --muted: #777187;
+    --border: #e7e1ef;
+    --surface: #ffffff;
+    --surface-soft: #f3eff8;
+    --shadow: 0 12px 34px rgba(48, 42, 64, .10);
     --font-body: "DM Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --radius-sm: 8px;
     --radius-md: 12px;
     --radius-lg: 18px;
     --radius-xl: 22px;
-    --shadow-soft: 0 4px 16px rgba(0, 0, 0, .20);
-    --shadow-card: 0 10px 28px rgba(0, 0, 0, .24);
-    --shadow-modal: 0 28px 80px rgba(0, 0, 0, .48);
+    --shadow-soft: 0 4px 16px rgba(48, 42, 64, .055);
+    --shadow-card: 0 10px 28px rgba(48, 42, 64, .09);
+    --shadow-modal: 0 28px 80px rgba(25, 18, 39, .24);
   }
 }
