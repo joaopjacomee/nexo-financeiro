@@ -1,3 +1,4 @@
+import { APP_VERSION, RELEASE_COUNTS } from "./version";
 import HeaderClock from './HeaderClock';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ChevronRight, Eye, EyeOff, Menu, Settings, ShieldCheck, X, CircleHelp, Undo2, Redo2 } from 'lucide-react';
@@ -196,7 +197,7 @@ export default function App() {
             return <button key={item.key} className={`nav-item ${page === item.key ? 'active' : ''}`} onClick={() => navigate(item.key)}><Icon size={17}/><span>{item.label}</span>{item.key === 'dashboard' && <i className="nav-dot"/>}</button>;
           })}</section>)}
         </nav>
-        <div className="sidebar-footer"><div className="offline-pill"><span/> Armazenamento local ativo</div><div className="version-label">Nexo · versão 1.0.0</div></div>
+        <div className="sidebar-footer"><div className="offline-pill"><span/> Armazenamento local ativo</div><div className="version-label">Nexo · v{APP_VERSION}</div></div>
       </aside>
       {mobileNav && <button className="mobile-scrim" onClick={() => setMobileNav(false)} aria-label="Fechar navegação"/>}
       <main className="main-area">
@@ -225,7 +226,7 @@ export default function App() {
           {page === 'patrimony' && <PatrimonyPage {...common}/>}
           {page === 'settings' && <SettingsPage {...common} privateSectionsUnlocked={privateSectionsUnlocked} onUnlockPrivateSections={updatePrivateSectionsAccess}/>}
         </div>
-        <footer className="app-footer"><span>© {new Date().getFullYear()} Nexo</span><span><ShieldCheck size={13}/> Seus dados financeiros não saem do navegador.</span></footer>
+        <footer className="app-footer"><span>© {new Date().getFullYear()} Nexo · v{APP_VERSION}</span><span className="release-summary">{RELEASE_COUNTS.majorFeatures} grandes novidades · {RELEASE_COUNTS.minorFeatures} melhorias · {RELEASE_COUNTS.fixes} correções · {RELEASE_COUNTS.removedFeatures} removidas</span><span><ShieldCheck size={13}/> Seus dados financeiros não saem do navegador.</span></footer>
       </main>
       {toast && <div className={`action-toast ${toast.kind}`} role="status">{toast.kind === "success" ? <Check size={16}/> : <CircleHelp size={16}/>}<span>{toast.message}</span></div>}
       {privacyNotice && <div className="notice-banner"><div className="notice-icon"><ShieldCheck size={19}/></div><div><strong>Seus dados ficam no seu dispositivo</strong><p>O Nexo usa o armazenamento do navegador. Limpar os dados do site pode apagar suas informações. Faça backups periódicos em Configurações.</p></div><button className="btn btn-secondary btn-small" onClick={() => { setPrivacyNotice(false); void db.settings.put({ key: 'privacyNoticeDismissed', value: true }).catch((error) => console.error('Não foi possível salvar a preferência do aviso.', error)); }}>Entendi</button></div>}
